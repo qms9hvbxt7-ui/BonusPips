@@ -1,0 +1,8 @@
+.draft-review { scroll-margin-top: 5rem; }
+.draft-review .review-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap: 1.25rem; align-items: start; }
+.draft-review label, .draft-review h3 { display: block; font-weight: 700; }
+.draft-review textarea { display: block; width: 100%; margin: .5rem 0 1rem; min-height: 7.5rem; padding: .85rem; border: 1px solid var(--line,#ccd3da); border-radius: .55rem; color: inherit; background: white; }
+.draft-review .review-actions { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+.draft-review .review-text { white-space:pre-wrap; overflow-wrap:anywhere; padding:.85rem; border-left:3px solid var(--accent,#365df1); background:var(--bg,#f7f8fa); }
+.draft-review .review-status { min-height:1.5em; margin:.65rem 0; }
+.draft-review [hidden] { display:none !important; }
