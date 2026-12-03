@@ -1,0 +1,25 @@
+{
+  "id": "/ownly/device-workspace/",
+  "name": "Ownly",
+  "short_name": "Ownly",
+  "description": "Your purchase inventory and warranty dates.",
+  "start_url": "/ownly/device-workspace/",
+  "scope": "/ownly/device-workspace/",
+  "display": "standalone",
+  "theme_color": "#195341",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

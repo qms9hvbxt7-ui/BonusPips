@@ -1,0 +1,25 @@
+{
+  "id": "/skill-proof/device-workspace/",
+  "name": "Skill Proof",
+  "short_name": "Skill Proof",
+  "description": "Your evidence capsules and private skills portfolio.",
+  "start_url": "/skill-proof/device-workspace/",
+  "scope": "/skill-proof/device-workspace/",
+  "display": "standalone",
+  "theme_color": "#303F83",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
