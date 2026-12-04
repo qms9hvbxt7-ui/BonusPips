@@ -10,7 +10,9 @@
     "signatureEmbedded": true,
     "medium": "Painting · materials confirmed on enquiry",
     "dimensions": "Dimensions confirmed on enquiry.",
-    "status": "available"
+    "status": "available",
+    "thumbnail": "/arts/media/snack-falling-silhouette.webp",
+    "collection": "Snack paintings"
   },
   {
     "id": "SNACK-002",
@@ -23,7 +25,9 @@
     "signatureEmbedded": true,
     "medium": "Painting · materials confirmed on enquiry",
     "dimensions": "Dimensions confirmed on enquiry.",
-    "status": "available"
+    "status": "available",
+    "thumbnail": "/arts/media/snack-forest-cross-section.webp",
+    "collection": "Snack paintings"
   },
   {
     "id": "SNACK-003",
@@ -36,7 +40,9 @@
     "signatureEmbedded": true,
     "medium": "Painting · materials confirmed on enquiry",
     "dimensions": "Dimensions confirmed on enquiry.",
-    "status": "available"
+    "status": "available",
+    "thumbnail": "/arts/media/snack-cat-and-mouse.webp",
+    "collection": "Snack paintings"
   },
   {
     "id": "SNACK-004",
@@ -49,7 +55,9 @@
     "signatureEmbedded": true,
     "medium": "Painting · materials confirmed on enquiry",
     "dimensions": "Dimensions confirmed on enquiry.",
-    "status": "available"
+    "status": "available",
+    "thumbnail": "/arts/media/snack-green-forest-path.webp",
+    "collection": "Snack paintings"
   },
   {
     "id": "SNACK-005",
@@ -62,7 +70,9 @@
     "signatureEmbedded": true,
     "medium": "Painting · materials confirmed on enquiry",
     "dimensions": "Dimensions confirmed on enquiry.",
-    "status": "available"
+    "status": "available",
+    "thumbnail": "/arts/media/snack-crowned-woman.webp",
+    "collection": "Snack paintings"
   },
   {
     "id": "SNACK-006",
@@ -75,7 +85,9 @@
     "signatureEmbedded": true,
     "medium": "Painting · materials confirmed on enquiry",
     "dimensions": "Dimensions confirmed on enquiry.",
-    "status": "available"
+    "status": "available",
+    "thumbnail": "/arts/media/snack-twisting-tree.webp",
+    "collection": "Snack paintings"
   },
   {
     "id": "DHMX-ORANGE-02",
@@ -93,7 +105,9 @@
       "widthCm": 201.9,
       "heightFeet": 3,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-orange-portrait.webp",
+    "collection": "Portraits"
   },
   {
     "id": "DHMX-GREEN-02",
@@ -111,7 +125,9 @@
       "widthCm": 201.9,
       "heightFeet": 3,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-green-portrait.webp",
+    "collection": "Portraits"
   },
   {
     "id": "DHMX-INNER-CHILD-01",
@@ -129,7 +145,9 @@
       "widthCm": 201.9,
       "heightFeet": 5,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-inner-child.webp",
+    "collection": "Colour compositions"
   },
   {
     "id": "DHMX-STRONG-HERE-01",
@@ -146,7 +164,9 @@
       "widthCm": 201.9,
       "heightFeet": 5,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-you-can-stop-being-strong.webp",
+    "collection": "Colour compositions"
   },
   {
     "id": "DHMX-BECOMING-01",
@@ -163,7 +183,9 @@
       "widthCm": 201.9,
       "heightFeet": 5,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-somewhere-inside-becoming.webp",
+    "collection": "Colour compositions"
   },
   {
     "id": "DHMX-BECOMING-OG",
@@ -180,7 +202,9 @@
       "widthCm": 201.9,
       "heightFeet": 5,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-becoming-og.webp",
+    "collection": "Sketches"
   },
   {
     "id": "DHMX-INNER-CHILD-OG",
@@ -197,7 +221,9 @@
       "widthCm": 201.9,
       "heightFeet": 5,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-inner-child-og.webp",
+    "collection": "Sketches"
   },
   {
     "id": "DHMX-STRONG-HERE-OG",
@@ -214,7 +240,9 @@
       "widthCm": 201.9,
       "heightFeet": 5,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-strong-here-og.webp",
+    "collection": "Sketches"
   },
   {
     "id": "NS-MC-001",
@@ -231,6 +259,8 @@
       "widthCm": 201.9,
       "heightFeet": 5,
       "status": "planned_outer_presentation"
-    }
+    },
+    "thumbnail": "/arts/media/dhmx-ns-mc-001.webp",
+    "collection": "Sketches"
   }
 ]

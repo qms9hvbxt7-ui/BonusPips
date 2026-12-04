@@ -1,8 +1,98 @@
-'use strict';
-(() => {
-  const list=document.getElementById('art-catalogue'),empty=document.getElementById('art-empty'),status=document.getElementById('art-status'),filters=[...document.querySelectorAll('[data-art-filter]')];let works=[],selected='all';
-  function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
-  function render(){const visible=works.filter(w=>selected==='all'||w.status===selected);list.replaceChildren();empty.hidden=visible.length>0;status.textContent=works.length?visible.length+' artworks shown.':'No artworks are listed for sale yet.';visible.forEach(w=>{const card=el('article',undefined,'artwork'),img=el('img'),full=el('a');img.className='artwork-image';img.src=w.image;img.alt=typeof w.imageAlt==='string'?w.imageAlt:w.title+' — digitally polished canvas-style presentation';img.loading='lazy';full.className='signed-artwork';full.href='/arts/work.html?id='+encodeURIComponent(w.id);full.target='_blank';full.rel='noopener noreferrer';full.setAttribute('aria-label','Open '+w.title+' presentation in full');full.append(img);if(w.signatureEmbedded!==true){const signatureRow=el('span',undefined,'artwork-signature-row'),signature=el('img');signature.className='artist-signature';signature.src='/assets/dhmx-artist-signature.png';signature.alt='Samuel Yakub artist signature mark';signature.loading='lazy';signatureRow.append(signature);full.append(signatureRow);}const body=el('div',undefined,'artwork-body');body.append(el('span',w.status==='sold'?'Sold':'Available to enquire','pill'),el('h3',w.title));if(typeof w.artist==='string')body.append(el('p','By '+w.artist,'edition'));if(typeof w.edition==='string')body.append(el('p',w.edition,'edition'));if(w.price!==null){const price=el('p',new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',minimumFractionDigits:Number.isInteger(w.price)?0:2,maximumFractionDigits:2}).format(w.price),'price');price.prepend(el('span','Artist-set asking price','price-label'));body.append(price);}body.append(el('p',w.medium+' · '+w.dimensions,'small'));if(w.description)body.append(el('p',w.description,'image-note'));if(w.sourceImage==='/assets/dhmx-original-reference.jpg'){const source=el('a','View source artwork photograph','text-link');source.href=w.sourceImage;source.target='_blank';source.rel='noopener noreferrer';body.append(source);}if(w.status==='available'){const a=el('a','Enquire about this work','button dark');a.href='mailto:Dhmx.co@gmail.com?subject='+encodeURIComponent('Dhmx Arts — '+w.title+' ['+w.id+']');a.style.marginTop='18px';body.append(a);}card.append(full,body);list.append(card);});if(works.length&&!visible.length){empty.replaceChildren(el('h2','No works in this view.'),el('p','Choose another filter or email us about the next collection.'));}};
-  filters.forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.artFilter;filters.forEach(f=>f.setAttribute('aria-pressed',String(f===b)));render();}));
-  fetch('/data/artworks.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Catalogue unavailable');return r.json();}).then(data=>{if(!Array.isArray(data))throw Error('Catalogue unavailable');works=data.filter(w=>w&&typeof w.id==='string'&&typeof w.title==='string'&&typeof w.medium==='string'&&typeof w.dimensions==='string'&&typeof w.image==='string'&&/^\/assets\/[a-zA-Z0-9_./-]+\.(jpg|jpeg|png|webp)$/.test(w.image)&&['available','sold'].includes(w.status)&&(w.price===null||(typeof w.price==='number'&&Number.isFinite(w.price)&&w.price>=0)));render();}).catch(()=>{status.textContent='The catalogue could not be loaded. Please email Dhmx.co@gmail.com for collection information.';});
-})();
+import { artworkImage, element, enquiryLink, loadWorks, priceLabel, workLink } from '/arts/gallery.js';
+
+const catalogue = document.querySelector('#art-catalogue');
+const status = document.querySelector('#art-status');
+const availability = document.querySelector('#availability');
+const sort = document.querySelector('#sort');
+const groups = [...document.querySelectorAll('[data-group]')];
+const showMore = document.querySelector('#show-more');
+const empty = document.querySelector('#art-empty');
+const selection = ['DHMX-BECOMING-01', 'DHMX-STRONG-HERE-01', 'DHMX-INNER-CHILD-01', 'DHMX-GREEN-02', 'DHMX-INNER-CHILD-OG', 'SNACK-001'];
+const pageSize = 6;
+let works = [];
+let group = '';
+let limit = pageSize;
+
+function card(work) {
+  const article = element('article', 'art-card');
+  const link = element('a', 'card-link');
+  link.href = workLink(work);
+  link.setAttribute('aria-label', 'View ' + work.title);
+  const mat = element('div', 'art-mat');
+  mat.append(artworkImage(work, true));
+  const category = work.collection || 'Dhmx Arts';
+  link.append(mat, element('p', 'card-meta', category), element('h3', '', work.title));
+
+  const foot = element('div', 'card-foot');
+  const price = element('span', 'card-price');
+  if (work.price !== null) price.append(element('span', 'visually-hidden', 'Artist-set asking price '));
+  price.append(priceLabel(work.price));
+  foot.append(price);
+  if (work.status === 'available') {
+    const enquire = element('a', 'card-enquiry', 'Enquire');
+    enquire.setAttribute('aria-label', 'Enquire about ' + work.title);
+    enquire.href = enquiryLink(work);
+    foot.append(enquire);
+  } else {
+    foot.append(element('span', 'card-meta', 'Sold'));
+  }
+  article.append(link, foot);
+  return article;
+}
+
+function render() {
+  const matching = works.filter(work => (!group || work.collection === group)
+    && (!availability.value || work.status === availability.value));
+  if (sort.value !== 'gallery') {
+    const direction = sort.value === 'low' ? 1 : -1;
+    matching.sort((a, b) => {
+      if (a.price === null || b.price === null) return Number(a.price === null) - Number(b.price === null);
+      return direction * (a.price - b.price);
+    });
+  }
+  const visible = matching.slice(0, limit);
+  catalogue.replaceChildren(...visible.map(card));
+  status.textContent = visible.length < matching.length
+    ? 'Showing ' + visible.length + ' of ' + matching.length + ' works'
+    : matching.length + (matching.length === 1 ? ' work' : ' works');
+  empty.hidden = matching.length > 0;
+  showMore.hidden = visible.length === matching.length;
+  showMore.textContent = 'Show more works (' + (matching.length - visible.length) + ')';
+  groups.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.group === group)));
+}
+
+function resetPage() {
+  limit = pageSize;
+  render();
+}
+for (const button of groups) {
+  button.addEventListener('click', () => {
+    group = button.dataset.group;
+    resetPage();
+  });
+}
+availability.addEventListener('change', resetPage);
+sort.addEventListener('change', resetPage);
+showMore.addEventListener('click', () => {
+  const previousLimit = limit;
+  limit = works.length;
+  render();
+  catalogue.children[previousLimit]?.querySelector('a')?.focus();
+});
+document.querySelector('#reset-filters').addEventListener('click', () => {
+  group = '';
+  availability.value = '';
+  sort.value = 'gallery';
+  resetPage();
+  groups[0].focus();
+});
+
+loadWorks().then(data => {
+  const featured = selection.map(id => data.find(work => work.id === id)).filter(Boolean);
+  works = [...featured, ...data.filter(work => !selection.includes(work.id))];
+  document.querySelector('#catalogue-tools').hidden = !works.length;
+  if (works.length) render();
+  else status.textContent = 'There are currently no works listed. Email Dhmx.co@gmail.com for collection enquiries.';
+}).catch(() => {
+  status.textContent = 'The catalogue could not be loaded. Please email Dhmx.co@gmail.com for collection information.';
+});
