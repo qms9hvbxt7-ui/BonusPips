@@ -1,0 +1,31 @@
+.bp-switcher {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 80;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #18342c;
+  font: 600 16px/1.4 system-ui, sans-serif;
+}
+.bp-switcher > summary {
+  box-sizing: border-box; width: 54px; height: 54px; padding: 0; margin: 0;
+  display: grid; place-items: center; list-style: none; cursor: pointer;
+  border: 2px solid white; border-radius: 50%; color: white; background: #195e4e;
+  box-shadow: 0 3px 14px #0004; touch-action: manipulation;
+}
+.bp-switcher > summary::-webkit-details-marker {display:none}
+.bp-switcher > summary::after {content:none}
+.bp-switcher > summary > span { font-size: 27px; line-height: 1 }
+.bp-switcher[open] > summary > span {font-size:0}
+.bp-switcher[open] > summary > span::before {content:'×';font-size:30px}
+.bp-switcher .bp-links {
+  position:absolute;right:0;bottom:calc(100% + 8px);display:grid;gap:2px;
+  box-sizing:border-box;width:176px;max-height:calc(100dvh - 96px);overflow:auto;
+  padding:6px;border:1px solid #ccd6d1;border-radius:14px;background:white;box-shadow:0 5px 25px #0003;
+}
+.bp-switcher .bp-links a {display:flex;align-items:center;min-height:44px;padding:4px 14px;box-sizing:border-box;color:#18342c;text-decoration:none;background:white;border-radius:8px}
+.bp-switcher .bp-links a:hover,.bp-switcher .bp-links a:focus-visible {background:#e4f0ea}
+.bp-switcher :focus-visible {outline:3px solid #aa6416;outline-offset:1px}
