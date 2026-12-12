@@ -6,7 +6,7 @@ export const MARKETS=Object.freeze({
 });
 const config=s=>{if(!Object.hasOwn(MARKETS,s))throw Error('Choose a supported market.');return MARKETS[s];};
 export const LIMIT=2000;
-export function fresh(){return {version:1,revision:0,balance:10000,sequence:0,tick:0,seed:18457,prices:Object.fromEntries(Object.entries(MARKETS).map(([s,c])=>[s,Array(60).fill(c.base)])),positions:[],history:[]};}
+export function fresh(){return {version:1,revision:0,balance:10000,sequence:0,tick:0,seed:18457,prices:Object.fromEntries(Object.entries(MARKETS).map(([s,c])=>[s,Array.from({length:60},(_,i)=>+(c.base+(Math.sin(i*.19)-Math.sin(59*.19))*c.step*3+(Math.cos(i*.51)-Math.cos(59*.51))*c.step).toFixed(c.digits))])),positions:[],history:[]};}
 export function quote(s,symbol){const c=config(symbol),mid=s.prices[symbol].at(-1);return {mid,bid:+(mid-c.spread/2).toFixed(c.digits),ask:+(mid+c.spread/2).toFixed(c.digits)};}
 export function pnl(p,exit){return (exit-p.entry)*(p.side==='buy'?1:-1)*p.lots*config(p.symbol).contract;}
 export function exitPrice(s,p){const q=quote(s,p.symbol);return p.side==='buy'?q.bid:q.ask;}
