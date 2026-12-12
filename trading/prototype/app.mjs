@@ -55,7 +55,7 @@ function setLevels(){
 function renderCandles(values,y,grid){
  const bars=candles(state,symbol,mode),w=660/bars.length;
  const marks=bars.map((bar,i)=>{
-  const cx=20+w*(i+.5),body=Math.max(2,Math.min(24,w*.65)),fill=bar.close>=bar.open?'#d2f578':'#ff8692';
+  const cx=20+w*(i+.5),body=Math.max(2,Math.min(24,w*.65)),fill=bar.close>=bar.open?'#edcc89':'#f69986';
   const top=y(Math.max(bar.open,bar.close)),h=Math.max(2,Math.abs(y(bar.open)-y(bar.close)));
   return '<g fill="'+fill+'"><title>O '+price(bar.open)+' H '+price(bar.high)+' L '+price(bar.low)+' C '+price(bar.close)+'</title>'+
    '<line x1="'+cx+'" x2="'+cx+'" y1="'+y(bar.high)+'" y2="'+y(bar.low)+'" stroke="'+fill+'" stroke-width="2"/>'+
@@ -109,11 +109,11 @@ function setupMarkets(){for(const [s,c] of Object.entries(MARKETS)){const b=docu
 function chart(){
  const values=state.prices[symbol],c=MARKETS[symbol],lo=Math.min(...values),hi=Math.max(...values),pad=Math.max((hi-lo)*.22,c.step*3),min=lo-pad,max=hi+pad;
  const x=i=>20+i/(values.length-1)*660,y=v=>260-(v-min)/(max-min)*230,path=values.map((v,i)=>(i?'L':'M')+x(i).toFixed(2)+','+y(v).toFixed(2)).join(' ');
- let grid='';for(let i=0;i<5;i++){const v=min+(max-min)*i/4,yp=y(v);grid+=`<line x1="20" y1="${yp}" x2="690" y2="${yp}" stroke="#2b394c" stroke-dasharray="3 5"/><text x="702" y="${yp+4}" fill="#9cacc2" font-size="17" font-family="Arial">${price(v)}</text>`;}
+ let grid='';for(let i=0;i<5;i++){const v=min+(max-min)*i/4,yp=y(v);grid+=`<line x1="20" y1="${yp}" x2="690" y2="${yp}" stroke="#33564c" stroke-dasharray="3 5"/><text x="702" y="${yp+4}" fill="#b5c9bf" font-size="17" font-family="Arial">${price(v)}</text>`;}
  if(mode)return renderCandles(values,y,grid);
  $('ohlc').textContent='Mid-price · '+values.length+' observations';
  const last=values.at(-1);
- $('price-chart').innerHTML=`<title id="chart-title">${symbol} synthetic mid-price chart</title><desc id="chart-desc">Last ${values.length} generated prices. Current synthetic mid-price ${price(last)}. Not live market data.</desc><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d2f578" stop-opacity=".18"/><stop offset="100%" stop-color="#d2f578" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${path} L680,280 L20,280 Z" fill="url(#chart-fill)"/><path d="${path}" fill="none" stroke="#d2f578" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="680" cy="${y(last)}" r="4" fill="#d2f578"/><text x="20" y="295" fill="#9cacc2" font-size="10" font-family="Arial">EARLIER STEPS</text><text x="648" y="295" fill="#9cacc2" font-size="10" font-family="Arial">NOW</text>`;
+ $('price-chart').innerHTML=`<title id="chart-title">${symbol} synthetic mid-price chart</title><desc id="chart-desc">Last ${values.length} generated prices. Current synthetic mid-price ${price(last)}. Not live market data.</desc><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#edcc89" stop-opacity=".18"/><stop offset="100%" stop-color="#edcc89" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${path} L680,280 L20,280 Z" fill="url(#chart-fill)"/><path d="${path}" fill="none" stroke="#edcc89" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="680" cy="${y(last)}" r="4" fill="#edcc89"/><text x="20" y="295" fill="#b5c9bf" font-size="10" font-family="Arial">EARLIER STEPS</text><text x="648" y="295" fill="#b5c9bf" font-size="10" font-family="Arial">NOW</text>`;
 }
 function colour(el,n){el.classList.toggle('positive',n>1e-6);el.classList.toggle('negative',n<-.000001);}
 function render(){
