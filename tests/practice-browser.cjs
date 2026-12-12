@@ -6,7 +6,20 @@ const base=process.env.PRACTICE_BASE||'http://127.0.0.1:8765';
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base+'/trading/prototype/');await page.waitForFunction(()=>document.querySelector('#balance').textContent.includes('10,000'));
+ await page.goto(base+'/trading/');
+ await page.locator('.seal').evaluate(el=>el.decode());
+ for(const width of [1440,820,390,320]){
+  await page.setViewportSize({width,height:824});
+  assert.ok(await page.locator('.gilded').isVisible());
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'overview at '+width);
+ }
+ await page.locator('.menu').click();assert.ok(await page.locator('#navigation').isVisible());
+ await page.locator('.menu').click();
+ await page.locator('.desk-link').click();await page.locator('#pair').waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'journal at 320px');
+ await page.locator('header a[href="/trading/prototype/"]').click();
+ await page.locator('.jump a[href="#ticket"]').click();
+ await page.setViewportSize({width:1440,height:1000});await page.waitForFunction(()=>document.querySelector('#balance').textContent.includes('10,000'));
  assert.equal(await page.locator('.market-row').count(),3);
  await page.locator('#lots').fill('0');assert.equal(await page.locator('#review').isDisabled(),true);
  await page.locator('#lots').fill('0.10');await page.locator('#review').click();assert.equal(await page.locator('#confirm-dialog').evaluate(e=>e.open),true);
