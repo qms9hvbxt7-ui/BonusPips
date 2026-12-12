@@ -14,3 +14,55 @@ test('combined planned stop loss limit prevents accumulation',()=>{const s=fresh
 test('margin close-out executes and restores margin level or closes all',()=>{const s=fresh();const p=open(s,{...buy,lots:2.7,sl:1.084,tp:null});p.sl=.2;s.prices.EURUSD.push(1.06);const closed=settle(s);assert.equal(closed[0].reason,'Margin close-out');assert.equal(s.positions.length,0);assert.ok(s.balance>0);validate(s);});
 test('synthetic feed is reproducible, history bounded and backup round-trips',()=>{const a=fresh(),b=fresh();open(a,buy);open(b,buy);for(let i=0;i<300;i++){advance(a);advance(b);}assert.deepEqual(a.prices,b.prices);assert.equal(a.prices.EURUSD.length,180);assert.equal(a.tick,300);assert.deepEqual(validate(JSON.parse(JSON.stringify(a))),a);});
 test('backup rejects tampered balance, prices, duplicate IDs, injected symbol and profit',()=>{const s=fresh();const p=open(s,buy);close(s,p.id);for(const tamper of [x=>x.balance=99999,x=>x.prices.EURUSD=[null,null],x=>x.history.push(x.history[0]),x=>x.history[0].symbol='<img onerror=alert(1)>',x=>x.history[0].profit=90]){const x=structuredClone(s);tamper(x);assert.throws(()=>validate(x));}assert.throws(()=>validate({}));assert.throws(()=>validate(null));});
+
+import {place,cancel,processOrders,modify,protection,candles,performanceStats} from '../trading/prototype/engine.mjs';
+for(const side of ['buy','sell'])for(const kind of ['limit','stop']){
+ test(side+' '+kind+' checks the executable quote and fills at next price',()=>{
+  const s=fresh(),isBuy=side==='buy',above=isBuy===(kind==='stop');
+  const trigger=above?1.085:1.084,spreadSide=isBuy?.00006:-.00006;
+  const order={...buy,side,kind,trigger,sl:isBuy?1.08:1.09,tp:isBuy?1.09:1.08};
+  assert.throws(()=>place(s,{...order,trigger:above?1.084:1.085}));
+  place(s,order);assert.equal(metrics(s).margin,0);
+  assert.deepEqual(validate(s).orders,s.orders);
+  s.prices.EURUSD.push(trigger-spreadSide+(above?-.00001:.00001));
+  assert.equal(processOrders(s).length,0);
+  s.prices.EURUSD.push(trigger-spreadSide+(above?.00007:-.00007));
+  const [fill]=processOrders(s);
+  near(fill.position.entry,trigger+(above?.00007:-.00007));assert.equal(s.orders.length,0);
+  near(metrics(s).unrealised,-1.2);validate(s);
+ });
+}
+test('cancellation, migration and invalid backup protection',()=>{
+ const s=fresh();s.version=1;delete s.orders;const migrated=validate(s);
+ const order=place(migrated,{...buy,kind:'limit',trigger:1.084});
+ const corrupt=structuredClone(migrated);corrupt.orders[0].trigger=1.1;
+ assert.throws(()=>validate(corrupt));cancel(migrated,order.id);
+ assert.throws(()=>cancel(migrated,order.id));assert.equal(migrated.orders.length,0);
+});
+test('pending orders recheck free margin and stop validity on a price gap',()=>{
+ const s=fresh(),order={...buy,kind:'limit',trigger:1.084,sl:1.083,lots:2};
+ place(s,order);place(s,order);s.prices.EURUSD.push(1.0839);
+ const [first,second]=processOrders(s);assert.ok(first.position);assert.match(second.error,/margin/);
+ const b=fresh();place(b,order);b.prices.EURUSD.push(1.082);
+ assert.match(processOrders(b)[0].error,/Stop loss/);assert.equal(b.positions.length,0);
+});
+test('move stop through entry after price rises and settle at a profit',()=>{
+ const s=fresh(),p=open(s,buy);
+ assert.throws(()=>modify(s,p.id,p.entry,''));assert.throws(()=>modify(s,p.id,1,1.09));
+ s.prices.EURUSD.push(1.086);modify(s,p.id,p.entry,'');assert.equal(p.tp,null);
+ near(protection(s,p.id,1.085,'').atStop,4.4);modify(s,p.id,1.085,1.09);validate(s);
+ s.prices.EURUSD.push(1.085);settle(s);validate(s);assert.equal(s.history[0].reason,'Stop loss');
+ near(s.history[0].profit,3.8);
+});
+test('sell stop moves down, new target must stay below exit and entry',()=>{
+ const s=fresh(),p=open(s,{...buy,side:'sell',sl:1.09,tp:1.08});
+ s.prices.EURUSD.push(1.083);assert.throws(()=>modify(s,p.id,1.084,1.084));
+ modify(s,p.id,1.084,1.081);validate(s);
+});
+test('candles stay anchored to steps, drawdown is measured from realised peaks',()=>{
+ const s=fresh();s.prices.EURUSD=[1.08,1.09,1.075,1.085];const [bar]=candles(s,'EURUSD',4);
+ assert.deepEqual(bar,{bucket:14,open:1.08,high:1.09,low:1.075,close:1.085});
+ advance(s);assert.equal(candles(s,'EURUSD',4).length,2);
+ s.history=[{profit:20},{profit:-150},{profit:100}];const stats=performanceStats(s);
+ near(stats.average,-10);near(stats.drawdown,150/10100*100);assert.equal(stats.wins,2);
+});
