@@ -67,7 +67,9 @@ const base=process.env.PRACTICE_BASE||'http://127.0.0.1:8765';
  await page.locator('[data-edit]').waitFor();assert.match(await page.locator('#positions-body').innerText(),/1.08321/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.locator('[data-close-position]').click();await page.locator('#confirm-action').click();
- await page.locator('#history-tab').click();assert.match(await page.locator('#insights').innerText(),/0.02%/);
+ await page.locator('#history-tab').click();// The pending order opens after the step. Closing immediately costs only the 1.2-pip spread.
+ assert.equal(await page.locator('#balance').textContent(),'$9,998.80');
+ assert.deepEqual(await page.locator('#insights strong').allTextContents(),['0.0%','-$1.20','0.01%']);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert.deepEqual(errors,[]);
  console.log('PASS: pending review, backup, cancel, restore, fill, mobile edit, history stats and chart modes');
