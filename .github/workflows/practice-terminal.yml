@@ -1,0 +1,42 @@
+name: Practice terminal checks
+on:
+  pull_request:
+    paths:
+      - 'trading/prototype/**'
+      - 'tests/practice-*'
+      - '.github/workflows/practice-terminal.yml'
+  push:
+    branches: [main, feature/trading-practice-terminal]
+    paths:
+      - 'trading/prototype/**'
+      - 'tests/practice-*'
+      - '.github/workflows/practice-terminal.yml'
+permissions:
+  contents: read
+jobs:
+  practice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check trading model
+        run: node --test tests/practice-engine.test.mjs
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Test user journeys and mobile layouts
+        run: |
+          python3 -m http.server 8765 > /tmp/practice-server.log 2>&1 &
+          node tests/practice-browser.cjs
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: practice-terminal-screenshots
+          path: /tmp/bonuspips-checks/
+          retention-days: 3
+          if-no-files-found: ignore
