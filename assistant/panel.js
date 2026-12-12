@@ -62,6 +62,10 @@ async function guided(q) {
     detail=date;return 'Using the expiry you supplied ('+date+') and today ('+today+'), '+(days===0?'the warranty date is today.':days>0?days+' days remain.':Math.abs(days)+' days have passed since that date.');
   }
   if(area==='skills' && !step && /evidence|portfolio|prove/i.test(q)){step='Build an evidence statement';return 'Which specific contribution should your portfolio demonstrate? Describe what you did. I can help connect it to an outcome and a source.';}
+  if(area==='fx' && /what (?:is|does)|how (?:do|can)|help/i.test(q) && /journal/i.test(q)){
+    step='';detail='';
+    return 'The BonusPips trade journal keeps closed trades and your review notes in this browser. Read your statement’s CSV headings, map ticket, instrument, closing date and net result, review the preview, then confirm the import. Use the net result after fees in the statement currency. Choose Review a trade above to work through your reasoning and outcome.';
+  }
   if(area==='fx' && (/observations?|compar|percent|from .+ to /i.test(q)||step==='rates')){
     const pair=q.match(/(?:from\s+)?(\d+(?:\.\d+)?)\s*(?:to|→|and)\s*(\d+(?:\.\d+)?)/i);
     if(pair){step='';detail='';return fxComparison(Number(pair[1]),Number(pair[2]));}
