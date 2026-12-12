@@ -132,3 +132,23 @@ body :focus-visible{outline-color:#b58742}
  .terminal .risk-sizing select{font-size:16px}
  .journal header a:first-child{font-size:21px}
 }
+
+.hall header nav .button.outline:hover{background:#234638;color:#fff1cf;border-color:var(--glint)}
+.hall .section-top .eyebrow{color:var(--gold-ink)}
+.hall .archive-tiles img{background:var(--forest)}
+.hall .page-cta .button:hover{background:var(--fern)}
+.hall .brand img,.terminal .brand img{flex-shrink:0}
+@media(min-width:761px) and (max-width:940px){
+ .hall .header-row{gap:14px}
+ .hall #navigation{gap:14px}
+ .hall header .button{padding:10px}
+ .hall .brand{font-size:23px;gap:7px}
+}
+@media(max-width:520px){
+ .journal main{padding-inline:14px}
+ .journal header{padding:16px 14px}
+ .journal header a:last-child{font-size:12px}
+ .journal section{overflow-wrap:anywhere}
+ .terminal .metrics>div>small{font-size:10px}
+ .terminal .ticket{padding-bottom:22px}
+}
