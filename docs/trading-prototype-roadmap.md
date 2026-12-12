@@ -7,8 +7,10 @@ It is a demonstration of the trading experience, not a licensed brokerage, inves
 
 Implemented:
 
-- A $10,000 virtual USD account, synthetic EURUSD/GBPUSD/gold prices and an SVG chart.
+- A $10,000 virtual USD account, synthetic EURUSD/GBPUSD/gold prices and an SVG line chart or candlesticks grouped by four or eight simulation steps.
 - Buy/sell market orders with review before execution, required stops and optional targets.
+- Buy and sell limits and stops. Pending orders reserve no margin. Existing positions settle first, then eligible orders are checked in placement order at the next executable ask (buy) or bid (sell). Rejected orders leave the queue and show a reason. Closing positions leaves pending orders in place.
+- Editable stops and targets, including moving a stop to entry once spread is covered. Exit fills can still cross a stop. History displays win rate, mean realised result and largest percentage drop from a prior realised balance peak, excluding unrealised moves.
 - Risk sizing, entry margin, free margin, equity and realised/unrealised P&L.
 - Next-step and timed simulation; stop/target execution and simplified margin close-out.
 - Positions, closed-trade history, CSV export, JSON backup/restore and reset confirmation.
@@ -37,9 +39,9 @@ GitHub Actions runs the model and browser checks on relevant changes. Browser te
 
 `engine.mjs` is a pure synthetic account model. `app.mjs` handles the UI and storage. `terminal.css` is scoped to the new page. The existing market desk has a different storage namespace and is not migrated or reset.
 
-Storage key: `bonuspips.practice.v1`. Backups are untrusted input: import validates types, market names, bounds, IDs, margin calculations and balance/profit consistency, then copies allowed fields only. Nothing makes local results tamper-proof. Do not use this data for verified performance claims, trading competitions, rewards or eligibility decisions.
+Storage key: `bonuspips.practice.v1`. The v2 account includes pending orders. Loading a v1 backup adds an empty queue. Keep the original backup if returning to a previous build. Backups are untrusted input: import validates types, market names, bounds, IDs, margin calculations and balance/profit consistency, then copies allowed fields only. Nothing makes local results tamper-proof. Do not use this data for verified performance claims, trading competitions, rewards or eligibility decisions.
 
-Model limitations are displayed in the terminal. Initial chart history and all later prices are synthetic. Execution is synchronous and local; no ticks occur while hidden/closed. No commissions, swaps, financing, taxes, real liquidity or negative-balance protection are modelled. Stops fill at the next synthetic executable quote and can overshoot. The 5% single-trade and 10% combined planned-risk limits are practice guardrails, not recommended risk levels. Caps: 20 open positions and 2,000 total trades.
+Model limitations are displayed in the terminal. Initial chart history and all later prices are synthetic. Execution is synchronous and local; no ticks occur while hidden/closed. No commissions, swaps, financing, taxes, real liquidity or negative-balance protection are modelled. Stops fill at the next synthetic executable quote and can overshoot. The 5% single-trade and 10% combined planned-risk limits are practice guardrails, not recommended risk levels. Caps: 20 open positions, 20 pending orders and 2,000 total trades.
 
 ## Next milestones and exit criteria
 
