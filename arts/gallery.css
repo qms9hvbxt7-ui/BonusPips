@@ -207,3 +207,41 @@ footer nav { justify-content: flex-start; font-size: .94rem; }
 }
 
 .collector-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 0;border-top:1px solid #b5a787}.collector-tools input[type=search]{border:1px solid #b9ad99;background:#fffdf7;padding:10px;font:inherit;max-width:100%}.shortlist-work{border:0;border-bottom:1px solid #9e8b62;background:none;color:#493c29;padding:9px 0;cursor:pointer}.shortlist-work[aria-pressed=true]{font-weight:700}
+
+/* Use the same viewing surround for tall portraits and wide compositions. */
+.work-page .work-stage {
+  height: clamp(17rem, 64vw, 42rem);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  background: #ebe7df;
+}
+.work-stage img {
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  min-height: 0;
+  min-width: 0;
+}
+.work-page .work-stage.is-detail { display: block; padding: 0; }
+.work-stage.is-detail img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: var(--detail-point);
+  transform-origin: var(--detail-point);
+  transform: scale(2.2);
+  box-shadow: none;
+}
+.work-views { display: flex; flex-wrap: wrap; gap: .3rem; width: 100%; }
+.work-views button {
+  min-height: 44px;
+  padding: .45rem 1rem;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.work-views button[aria-pressed="true"] {
+  background: var(--wine);
+  border-color: var(--wine);
+  color: white;
+}
+.view-caption { flex-basis: 100%; color: var(--muted); }

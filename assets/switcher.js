@@ -51,3 +51,14 @@ if (assistant && opener) {
   }
   if(location.hash==='#live-chat') open();
 }
+
+if(window.visualViewport){
+  const updatePanel = () => {
+    const view=window.visualViewport;
+    document.documentElement.style.setProperty('--bp-height',view.height+'px');
+    document.documentElement.style.setProperty('--bp-keyboard',Math.max(0,window.innerHeight-view.height-view.offsetTop)+'px');
+  };
+  visualViewport.addEventListener('resize',updatePanel);
+  visualViewport.addEventListener('scroll',updatePanel);
+  updatePanel();
+}

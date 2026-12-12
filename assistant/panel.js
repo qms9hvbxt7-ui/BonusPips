@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {budgetFilter,warrantyDays,fxComparison} from './facts.js';
 const el = id => document.getElementById(id);
 const topics = {
   arts:['Find art within a budget','Explore by artist'],
@@ -29,11 +30,11 @@ function reset() {
 el('area').onchange=reset;el('clear').onclick=reset;reset();
 async function artResults(q,byArtist) {
   catalogue ||= await fetch('/data/artworks.json').then(r=>{if(!r.ok)throw Error();return r.json();});
-  const amount=q.replace(/,/g,'').match(/\d+(?:\.\d+)?/);
-  if(!byArtist&&!amount)return 'What maximum asking price in pounds would you like to use?';
-  const works=catalogue.filter(w=>w.status==='available'&&(byArtist ? String(w.artist).toLowerCase().includes(q.trim().toLowerCase()) : Number.isFinite(w.price)&&w.price<=Number(amount[0])));
+  const accepts=budgetFilter(q);
+  if(!byArtist&&!accepts)return 'What maximum asking price in pounds would you like to use?';
+  const works=catalogue.filter(w=>w.status==='available'&&(byArtist ? String(w.artist).toLowerCase().includes(q.trim().toLowerCase()) : Number.isFinite(w.price)&&accepts(w.price)));
   if(!works.length)return 'No available catalogue entries match that choice. Try another '+(byArtist?'artist name.':'budget.');
-  return works.slice(0,6).map(w=>w.title+' · '+w.artist+' · '+(w.price==null?'price on enquiry':'£'+w.price.toLocaleString('en-GB'))).join('\n')+'\n\nYou can enter another '+(byArtist?'artist':'budget')+' to refine the list.';
+  return works.map(w=>w.title+' · '+w.artist+' · '+(w.price==null?'price on enquiry':'£'+w.price.toLocaleString('en-GB'))).join('\n')+'\n\nYou can enter another '+(byArtist?'artist':'budget')+' to refine the list.';
 }
 async function guided(q) {
   const match = topics[el('area').value].find(t=>t.toLowerCase()===q.toLowerCase());
@@ -47,6 +48,25 @@ async function guided(q) {
     'Review a trade':'What was the reasoning you wrote down before entering the trade?',
     'Explain daily FX rates':'The FX desk compares dated central-bank reference rates. Would you like to explore the five-observation change or the daily range?'
   }[step];}
+  const area=el('area').value;
+  if (/build (?:me )?(?:a |an )?(?:web\s?site|app)/i.test(q)) {
+    step='';detail='';return 'Website building is outside this assistant’s scope. I can help with artwork, purchase records, skills evidence and FX observations. Which would you like to work on?';
+  }
+  if(area==='arts' && /budget|£|under|below|between|up to|less than/i.test(q)){step='Find art within a budget';return artResults(q,false);}
+  if(area==='ownly' && (/warranty|warranties/i.test(q)||step==='warranty')){
+    step='warranty';const expiry=q.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
+    if(!expiry && !detail.match(/^\d{4}-/)){detail='';return 'What expiry date is written on the warranty? Enter YYYY-MM-DD. I can calculate the days remaining from that date.';}
+    const now=new Date(), today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+    const date=expiry||detail, days=warrantyDays(date,today);
+    if(days===null)return 'That calendar date is invalid. What expiry date does the paperwork show?';
+    detail=date;return 'Using the expiry you supplied ('+date+') and today ('+today+'), '+(days===0?'the warranty date is today.':days>0?days+' days remain.':Math.abs(days)+' days have passed since that date.');
+  }
+  if(area==='skills' && !step && /evidence|portfolio|prove/i.test(q)){step='Build an evidence statement';return 'Which specific contribution should your portfolio demonstrate? Describe what you did. I can help connect it to an outcome and a source.';}
+  if(area==='fx' && (/observations?|compar|percent|from .+ to /i.test(q)||step==='rates')){
+    const pair=q.match(/(?:from\s+)?(\d+(?:\.\d+)?)\s*(?:to|→|and)\s*(\d+(?:\.\d+)?)/i);
+    if(pair){step='';detail='';return fxComparison(Number(pair[1]),Number(pair[2]));}
+    step='rates';return 'What were the earlier and later reference rates for the same pair? Enter them as 1.20 to 1.23. You can find dated observations on the FX desk.';
+  }
   if(step==='Find art within a budget'||step==='Explore by artist')return artResults(q,step==='Explore by artist');
   if(step&&!detail){detail=q;return {
     'Draft a seller message':'What would you like the seller to do about that?',

@@ -12,7 +12,12 @@
     "dimensions": "Dimensions confirmed on enquiry.",
     "status": "available",
     "thumbnail": "/arts/media/snack-falling-silhouette.webp",
-    "collection": "Snack paintings"
+    "collection": "Snack paintings",
+    "detailView": {
+      "caption": "The suspended figure at the edge of the orange sky.",
+      "x": 46,
+      "y": 41
+    }
   },
   {
     "id": "SNACK-002",
@@ -27,7 +32,12 @@
     "dimensions": "Dimensions confirmed on enquiry.",
     "status": "available",
     "thumbnail": "/arts/media/snack-forest-cross-section.webp",
-    "collection": "Snack paintings"
+    "collection": "Snack paintings",
+    "detailView": {
+      "caption": "Roots, rocks and burrows beneath the trees.",
+      "x": 40,
+      "y": 69
+    }
   },
   {
     "id": "SNACK-003",
@@ -42,7 +52,12 @@
     "dimensions": "Dimensions confirmed on enquiry.",
     "status": "available",
     "thumbnail": "/arts/media/snack-cat-and-mouse.webp",
-    "collection": "Snack paintings"
+    "collection": "Snack paintings",
+    "detailView": {
+      "caption": "The silhouette and striped body of the cat.",
+      "x": 26,
+      "y": 51
+    }
   },
   {
     "id": "SNACK-004",
@@ -57,7 +72,12 @@
     "dimensions": "Dimensions confirmed on enquiry.",
     "status": "available",
     "thumbnail": "/arts/media/snack-green-forest-path.webp",
-    "collection": "Snack paintings"
+    "collection": "Snack paintings",
+    "detailView": {
+      "caption": "The path turning towards the blue opening.",
+      "x": 35,
+      "y": 46
+    }
   },
   {
     "id": "SNACK-005",
@@ -72,7 +92,12 @@
     "dimensions": "Dimensions confirmed on enquiry.",
     "status": "available",
     "thumbnail": "/arts/media/snack-crowned-woman.webp",
-    "collection": "Snack paintings"
+    "collection": "Snack paintings",
+    "detailView": {
+      "caption": "The crown and the yin-yang halo.",
+      "x": 50,
+      "y": 30
+    }
   },
   {
     "id": "SNACK-006",
@@ -87,7 +112,12 @@
     "dimensions": "Dimensions confirmed on enquiry.",
     "status": "available",
     "thumbnail": "/arts/media/snack-twisting-tree.webp",
-    "collection": "Snack paintings"
+    "collection": "Snack paintings",
+    "detailView": {
+      "caption": "The fork of the trunk and its angular branches.",
+      "x": 45,
+      "y": 50
+    }
   },
   {
     "id": "DHMX-ORANGE-02",
@@ -107,7 +137,12 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-orange-portrait.webp",
-    "collection": "Portraits"
+    "collection": "Portraits",
+    "detailView": {
+      "caption": "Orange hair and brushwork around the eyes.",
+      "x": 22,
+      "y": 40
+    }
   },
   {
     "id": "DHMX-GREEN-02",
@@ -127,7 +162,12 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-green-portrait.webp",
-    "collection": "Portraits"
+    "collection": "Portraits",
+    "detailView": {
+      "caption": "The green glasses and the drawn curls.",
+      "x": 72,
+      "y": 48
+    }
   },
   {
     "id": "DHMX-INNER-CHILD-01",
@@ -147,7 +187,12 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-inner-child.webp",
-    "collection": "Colour compositions"
+    "collection": "Colour compositions",
+    "detailView": {
+      "caption": "The two figures at the centre of the composition.",
+      "x": 53,
+      "y": 61
+    }
   },
   {
     "id": "DHMX-STRONG-HERE-01",
@@ -166,7 +211,12 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-you-can-stop-being-strong.webp",
-    "collection": "Colour compositions"
+    "collection": "Colour compositions",
+    "detailView": {
+      "caption": "The two heads meeting in the embrace.",
+      "x": 49,
+      "y": 50
+    }
   },
   {
     "id": "DHMX-BECOMING-01",
@@ -185,7 +235,12 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-somewhere-inside-becoming.webp",
-    "collection": "Colour compositions"
+    "collection": "Colour compositions",
+    "detailView": {
+      "caption": "The floating mirror above the winding paths.",
+      "x": 43,
+      "y": 36
+    }
   },
   {
     "id": "DHMX-BECOMING-OG",
@@ -204,7 +259,12 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-becoming-og.webp",
-    "collection": "Sketches"
+    "collection": "Sketches",
+    "detailView": {
+      "caption": "The pencil contours of the floating mirror.",
+      "x": 42,
+      "y": 49
+    }
   },
   {
     "id": "DHMX-INNER-CHILD-OG",
@@ -223,7 +283,12 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-inner-child-og.webp",
-    "collection": "Sketches"
+    "collection": "Sketches",
+    "detailView": {
+      "caption": "The figures at the centre of the sketch.",
+      "x": 52,
+      "y": 64
+    }
   },
   {
     "id": "DHMX-STRONG-HERE-OG",
@@ -242,7 +307,12 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-strong-here-og.webp",
-    "collection": "Sketches"
+    "collection": "Sketches",
+    "detailView": {
+      "caption": "The faces and hands drawn in the embrace.",
+      "x": 51,
+      "y": 59
+    }
   },
   {
     "id": "NS-MC-001",
@@ -261,6 +331,11 @@
       "status": "planned_outer_presentation"
     },
     "thumbnail": "/arts/media/dhmx-ns-mc-001.webp",
-    "collection": "Sketches"
+    "collection": "Sketches",
+    "detailView": {
+      "caption": "The locs and hood in the character study.",
+      "x": 47,
+      "y": 45
+    }
   }
 ]

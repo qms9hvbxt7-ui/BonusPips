@@ -42,3 +42,9 @@
 #bp-dialog [data-workspace]{overflow:auto;padding:12px;min-height:0}
 #bp-dialog .workspace,#bp-dialog .fields{grid-template-columns:minmax(0,1fr)}
 #bp-dialog .panel{padding:14px}
+
+main h1,main h2{font-family:Baskervville,Georgia,serif;font-weight:400;letter-spacing:-.034em;text-wrap:balance}
+main h2{line-height:1.14}main section{scroll-margin-top:4rem}
+[data-pilot]{box-sizing:border-box;max-width:55rem;margin:2rem auto;padding:1rem 1.4rem;border:1px solid #948870;border-radius:.5rem}
+[data-pilot] summary{cursor:pointer;font-weight:600}[data-pilot] input{width:auto;display:inline}
+@media(max-width:700px){#bp-dialog{max-height:calc(var(--bp-height,100dvh) - 24px);bottom:calc(var(--bp-keyboard,0px) + max(8px,env(safe-area-inset-bottom)))}.bp-dialog-head button{min-height:44px}.bp-dialog-head{flex-shrink:0}}

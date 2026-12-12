@@ -16,7 +16,7 @@ let limit = pageSize;
 let saved = new Set();
 try {saved=new Set(JSON.parse(localStorage.getItem('bp.collector.shortlist')||'[]'));} catch {}
 const search=document.getElementById('work-query'), shortlist=document.getElementById('shortlist-only');
-search.oninput=shortlist.onchange=()=>resetPage();
+search.oninput=()=>resetPage(); shortlist.onchange=()=>{ if(shortlist.checked && saved.size) window.dispatchEvent(new CustomEvent('bp:task',{detail:'repeat'})); resetPage(); };
 function card(work) {
   const article = element('article', 'art-card');
   const link = element('a', 'card-link');
@@ -45,7 +45,7 @@ function card(work) {
   save.setAttribute('aria-label','Shortlist '+work.title);
   save.onclick=()=>{
     if(saved.has(work.id))saved.delete(work.id);else saved.add(work.id);
-    try{localStorage.setItem('bp.collector.shortlist',JSON.stringify([...saved]));}catch{}
+    try{localStorage.setItem('bp.collector.shortlist',JSON.stringify([...saved])); if(saved.has(work.id)) window.dispatchEvent(new CustomEvent('bp:task',{detail:'completed'}));}catch{}
     if(shortlist.checked){render();shortlist.focus();}else{
       save.textContent=saved.has(work.id)?'Shortlisted':'Shortlist';
       save.setAttribute('aria-pressed',String(saved.has(work.id)));

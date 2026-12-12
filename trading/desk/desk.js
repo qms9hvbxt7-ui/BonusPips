@@ -92,14 +92,41 @@ function csv(text) {
   if(quoted) throw Error('Unclosed quotation mark in CSV.');
   row.push(field.trim()); rows.push(row);return rows.filter(r=>r.some(Boolean));
 }
+let uploadVersion=0, staged=null, previewed=false;
+const fields = {ticket:['ticket','deal id','trade id'],symbol:['symbol','instrument','pair'],closed:['closed','close date','closing date'],net:['net','net pnl','net profit']};
+function clearPreview(){
+  previewed=false; $('confirm-import').hidden=true; $('preview-details').replaceChildren();
+}
+function cancelImport(){
+  uploadVersion++; staged=null; clearPreview(); $('mapping').hidden=true;
+}
+$('cancel-import').onclick=()=>{cancelImport(); $('status').textContent='Import cancelled.';};
+$('import').oninput=()=>{cancelImport(); $('status').textContent='';};
 $('import').onsubmit=async event=>{
-  event.preventDefault();
+  event.preventDefault(); cancelImport(); const version=uploadVersion;
   try {
     const file=$('file').files[0],account=$('account').value.trim(),currency=$('currency').value;
     if(!account||!file||file.size>2000000)throw Error('Choose an account nickname and a CSV under 2 MB.');
-    const rows=csv(await file.text()), header=(rows.shift()||[]).map(h=>h.toLowerCase());
-    const cols=['ticket','symbol','closed','net'].map(h=>header.indexOf(h));
-    if(cols.includes(-1)||!rows.length)throw Error('Use the example headings and include at least one closed trade.');
+    const rows=csv(await file.text()); if(version!==uploadVersion)return;
+    const headers=rows.shift()||[];
+    if(!rows.length||headers.length<4)throw Error('Include headings and at least one closed trade.');
+    const labels=Object.entries(fields).map(([field,aliases])=>{
+      const label=document.createElement('label'),select=document.createElement('select');
+      select.id='map-'+field;label.textContent=field+' ';select.add(new Option('Choose column',''));
+      headers.forEach((h,i)=>select.add(new Option((i+1)+' · '+h,String(i))));
+      const match=headers.findIndex(h=>aliases.includes(h.toLowerCase()));
+      if(match>=0)select.value=String(match);select.onchange=clearPreview;label.append(select);return label;
+    });
+    $('columns').replaceChildren(...labels);staged={rows,headers,account,currency};$('mapping').hidden=false;
+    $('status').textContent=rows.length+' statement rows ready for mapping.';
+  } catch(error){if(version===uploadVersion)$('status').textContent=error.message;}
+};
+function validateImport(){
+    const {rows,headers,account,currency}=staged;
+    const selected=Object.keys(fields).map(f=>$('map-'+f).value);
+    if(selected.includes('')||new Set(selected).size!==4)throw Error('Choose four different columns.');
+    const cols=selected.map(Number);
+    if(rows.some(row=>row.length!==headers.length))throw Error('A row has a different number of columns from the header.');
     const group=identity({account,currency}),known=new Map(trades.filter(r=>identity(r)===group).map(r=>[r.ticket,r]));
     const added=[];let skipped=0;
     for(const [i,row] of rows.entries()){
@@ -109,7 +136,22 @@ $('import').onsubmit=async event=>{
       if(prior){if(prior.symbol!==symbol||prior.closed!==closed||prior.net!==net)throw Error('Conflicting ticket '+ticket+'. Nothing was imported.');skipped++;continue;}
       const record={account,currency,ticket,symbol,closed,net,note:''};known.set(ticket,record);added.push(record);
     }
-    save([...trades,...added]);render(group);$('status').textContent=added.length+' imported · '+skipped+' duplicates skipped.';
-  } catch(error){$('status').textContent=error.message;}
+    return {added,skipped,group};
+}
+$('preview').onclick=()=>{
+  clearPreview();
+  try{
+    const {added,skipped}=validateImport();
+    const summary=document.createElement('p');summary.textContent=staged.account+' · '+staged.currency+' · '+added.length+' new trades · '+skipped+' duplicates. First five new rows:';
+    const list=document.createElement('ol');for(const row of added.slice(0,5)){const li=document.createElement('li');li.textContent=[row.ticket,row.symbol,row.closed,row.net.toFixed(2)].join(' · ');list.append(li);}
+    $('preview-details').replaceChildren(summary,list);previewed=true;$('confirm-import').hidden=!added.length;$('status').textContent='Preview ready.';
+  }catch(error){$('status').textContent=error.message;}
+};
+$('confirm-import').onclick=()=>{
+  if(!previewed||!staged)return;
+  try{
+    const {added,skipped,group}=validateImport();save([...trades,...added]);cancelImport();render(group);
+    $('status').textContent=added.length+' imported · '+skipped+' duplicates skipped.';
+  }catch(error){clearPreview();$('status').textContent=error.message;}
 };
 render();
