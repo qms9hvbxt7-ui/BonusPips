@@ -1,8 +1,27 @@
 const $ = id => document.getElementById(id);
 let sequence = 0, snapshot = '';
+let observations=[];
+function chart(){
+  const points=observations.slice(-Number($('fx-window').value));
+  $('fx-history').hidden=!points.length;
+  if(!points.length)return;
+  const c=$('fx-chart'),pen=c.getContext('2d'),rates=points.map(p=>p.rate);
+  const min=Math.min(...rates),max=Math.max(...rates),width=c.width,height=c.height;
+  pen.clearRect(0,0,width,height);pen.strokeStyle='#c9b27e';pen.lineWidth=4;pen.beginPath();
+  points.forEach((r,i)=>{
+    const x=10+i*(width-20)/Math.max(1,points.length-1);
+    const y=max===min?height/2:12+(max-r.rate)*(height-24)/(max-min);
+    if(i===0)pen.moveTo(x,y);else pen.lineTo(x,y);
+  });
+  pen.stroke();$('fx-caption').textContent=$('pair').value+' · '+points[0].date+' to '+points.at(-1).date;
+  $('fx-data').replaceChildren(...points.slice().reverse().map(r=>{
+    const tr=document.createElement('tr');tr.insertCell().textContent=r.date;tr.insertCell().textContent=r.rate;return tr;
+  }));
+}
+$('fx-window').onchange=chart;
 async function refresh() {
   const version = ++sequence, [base, quote] = $('pair').value.split('/');
-  snapshot = ''; $('explain').hidden = true; $('analysis').textContent = '';
+  observations=[];chart();snapshot = ''; $('explain').hidden = true; $('analysis').textContent = '';
   $('market').textContent = 'Loading daily observations…';
   try {
     const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0,10);
@@ -16,7 +35,7 @@ async function refresh() {
     const last = prices.at(-1), five = prices.slice(-5).map(r => r.rate);
     const change = (offset) => ((last.rate / prices.at(-offset-1).rate - 1)*100).toFixed(2) + '%';
     snapshot = base + '/' + quote + ' · ' + last.date + '\nReference rate ' + last.rate + '\nChange from previous observation ' + change(1) + '\nChange over five observations ' + change(5) + '\nRange of last five daily reference rates ' + Math.min(...five) + ' – ' + Math.max(...five);
-    $('market').textContent = snapshot;
+    observations=prices;chart();$('market').textContent = snapshot;
     $('explain').hidden = !(globalThis.LanguageModel && await LanguageModel.availability().catch(()=>'unavailable') === 'available') || version !== sequence;
   } catch { if (version === sequence) $('market').textContent = 'Daily data unavailable. Choose Refresh analysis to retry.'; }
 }

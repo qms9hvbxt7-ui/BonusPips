@@ -205,3 +205,5 @@ footer nav { justify-content: flex-start; font-size: .94rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+.collector-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 0;border-top:1px solid #b5a787}.collector-tools input[type=search]{border:1px solid #b9ad99;background:#fffdf7;padding:10px;font:inherit;max-width:100%}.shortlist-work{border:0;border-bottom:1px solid #9e8b62;background:none;color:#493c29;padding:9px 0;cursor:pointer}.shortlist-work[aria-pressed=true]{font-weight:700}

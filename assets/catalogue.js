@@ -13,6 +13,10 @@ let works = [];
 let group = '';
 let limit = pageSize;
 
+let saved = new Set();
+try {saved=new Set(JSON.parse(localStorage.getItem('bp.collector.shortlist')||'[]'));} catch {}
+const search=document.getElementById('work-query'), shortlist=document.getElementById('shortlist-only');
+search.oninput=shortlist.onchange=()=>resetPage();
 function card(work) {
   const article = element('article', 'art-card');
   const link = element('a', 'card-link');
@@ -36,12 +40,24 @@ function card(work) {
   } else {
     foot.append(element('span', 'card-meta', 'Sold'));
   }
-  article.append(link, foot);
+  const save=element('button','shortlist-work',saved.has(work.id)?'Shortlisted':'Shortlist');
+  save.type='button'; save.setAttribute('aria-pressed',String(saved.has(work.id)));
+  save.setAttribute('aria-label','Shortlist '+work.title);
+  save.onclick=()=>{
+    if(saved.has(work.id))saved.delete(work.id);else saved.add(work.id);
+    try{localStorage.setItem('bp.collector.shortlist',JSON.stringify([...saved]));}catch{}
+    if(shortlist.checked){render();shortlist.focus();}else{
+      save.textContent=saved.has(work.id)?'Shortlisted':'Shortlist';
+      save.setAttribute('aria-pressed',String(saved.has(work.id)));
+    }
+  };
+  article.append(link, foot,save);
   return article;
 }
 
 function render() {
-  const matching = works.filter(work => (!group || work.collection === group)
+  const term=search.value.trim().toLowerCase();
+  const matching = works.filter(work=>(!shortlist.checked||saved.has(work.id)) && [work.title,work.medium,work.artist].join(' ').toLowerCase().includes(term)).filter(work => (!group || work.collection === group)
     && (!availability.value || work.status === availability.value));
   if (sort.value !== 'gallery') {
     const direction = sort.value === 'low' ? 1 : -1;
@@ -81,7 +97,7 @@ showMore.addEventListener('click', () => {
 });
 document.querySelector('#reset-filters').addEventListener('click', () => {
   group = '';
-  availability.value = '';
+  search.value='';shortlist.checked=false;availability.value = '';
   sort.value = 'gallery';
   resetPage();
   groups[0].focus();
