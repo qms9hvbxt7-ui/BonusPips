@@ -162,11 +162,11 @@ test('simple rising series has expected averages, oscillators, ATR and bands',()
 });
 
 test('public feed compatibility (optional network check)',{skip: !process.env.CI},async()=>{
- for(const path of ['latest?symbols=BTCUSD&symbols=EURUSD&symbols=ETHUSD&symbols=SOLUSD&symbols=XAUUSD&symbols=UKOIL&symbols=USOIL&symbols=NGAS','symbols','BTCUSD/ohlc?interval=1m&limit=5']){
+ for(const path of ['latest?symbols=BTCUSD&symbols=EURUSD&symbols=ETHUSD&symbols=SOLUSD&symbols=XAUUSD&symbols=UKOIL&symbols=USOIL&symbols=NGAS&symbols=NATGAS&symbols=XNGUSD&symbols=NGASUSD&symbols=XPTUSD&symbols=XAGUSD&symbols=GBPUSD&symbols=USDCHF&symbols=USDCAD&symbols=USDJPY&symbols=NZDUSD&symbols=AUDUSD','symbols','BTCUSD/ohlc?interval=1m&limit=5']){
  try{
  const res=await fetch('https://biquote.io/api/'+path,{signal:AbortSignal.timeout(7000),headers:{Origin:'https://bonuspips.co.uk'}});
  const data=await res.json(),a=Array.isArray(data)?data:Object.values(data);
- console.log('FEED',path.slice(0,8),res.status,res.headers.get('access-control-allow-origin'),Object.keys(data).slice(0,12).join(),Object.keys(a[0]||{}).join(),a.map(b=>b.symbol||b).filter(x=>typeof x==='string'&&/XAU|XAG|XPT|SOL|GAS|OIL|BTC|WTI|BRENT|EURUSD|ETHUSD/i.test(x)).slice(0,40).join(),a[0]?.marketState,a[0]?.timestamp);
+ console.log('FEED',path.slice(0,8),res.status,res.headers.get('access-control-allow-origin'),Object.keys(data).slice(0,12).join(),Object.keys(a[0]||{}).join(),a.map(b=>b.symbol||b.name||b).filter(x=>typeof x==='string'&&/XAU|XAG|XPT|SOL|GAS|OIL|BTC|WTI|BRENT|EURUSD|ETHUSD/i.test(x)).slice(0,40).join(),a[0]?.marketState,a[0]?.timestamp,data.bars?.[0]?.openTime);
  }catch(e){console.log('FEED',path.slice(0,8),e.message.slice(0,100));}
  }
 });
