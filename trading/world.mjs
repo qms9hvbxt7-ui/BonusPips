@@ -77,9 +77,9 @@ function apply(){
  for(const [t,source] of nodes)if(t.isConnected)translate(t,source,row);
  if(title){if(row===rows[0])title.innerHTML=original;else title.textContent=row[6];}
  if(notice){if(row===rows[0])notice.innerHTML=originalNotice;else notice.textContent=row[34];}
- for(const link of document.querySelectorAll('a[href^="https://bonuspips-practice.dhamex1.chatgpt.site/"]')){
+ for(const link of document.querySelectorAll('a[href^="/trading/login/"]')){
   const url=new URL(link.href);
-  if(row===rows[0])url.searchParams.delete('lang');else url.searchParams.set('lang',row[0]);link.href=url.href;
+  if(row===rows[0])url.searchParams.delete('lang');else url.searchParams.set('lang',row[0]);link.setAttribute('href',url.pathname+url.search);
  }
 }
 for(const target of document.querySelectorAll('#confirm-body,#confirm-action,#confirm-title,#review,#positions-body,#pending-body')){

@@ -74,9 +74,10 @@ export function cancel(s,id){
  return s.orders.splice(index,1)[0];
 }
 // Existing positions settle first, then queued orders compete for available margin in submission order.
-export function processOrders(s,now=new Date().toISOString()){
+export function processOrders(s,now=new Date().toISOString(),eligible){
  const events=[];
  for(const o of [...s.orders]){
+  if(eligible&&!eligible.has(o.symbol))continue;
   const q=quote(s,o.symbol),v=o.side==='buy'?q.ask:q.bid;
   const above=(o.side==='buy')===(o.kind==='stop');
   if(above?v<o.trigger:v>o.trigger)continue;
@@ -200,13 +201,13 @@ export function close(s,id,reason='Manual close',now=new Date().toISOString()){
  const p=s.positions[index],exit=exitPrice(s,p),profit=pnl(p,exit),trade={...p,exit,profit,reason,closedAt:now,closedTick:s.tick};
  s.balance+=profit;s.positions.splice(index,1);s.history.unshift(trade);return trade;
 }
-export function settle(s,now=new Date().toISOString()){
+export function settle(s,now=new Date().toISOString(),eligible){
  const closed=[];
- for(const p of [...s.positions]){const x=exitPrice(s,p),buy=p.side==='buy';
+ for(const p of [...s.positions]){if(eligible&&!eligible.has(p.symbol))continue;const x=exitPrice(s,p),buy=p.side==='buy';
   if(buy?x<=p.sl:x>=p.sl)closed.push(close(s,p.id,'Stop loss',now));
   else if(p.tp!==null&&(buy?x>=p.tp:x<=p.tp))closed.push(close(s,p.id,'Take profit',now));
  }
- while(s.positions.length&&metrics(s).level<=50){const worst=[...s.positions].sort((a,b)=>pnl(a,exitPrice(s,a))-pnl(b,exitPrice(s,b)))[0];closed.push(close(s,worst.id,'Margin close-out',now));}
+ while(s.positions.length&&metrics(s).level<=50){const worst=s.positions.filter(p=>!eligible||eligible.has(p.symbol)).sort((a,b)=>pnl(a,exitPrice(s,a))-pnl(b,exitPrice(s,b)))[0];if(!worst)break;closed.push(close(s,worst.id,'Margin close-out',now));}
  return closed;
 }
 export function advance(s,events=[]){

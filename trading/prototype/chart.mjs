@@ -1,3 +1,4 @@
+import {history as marketHistory,interval} from './market.mjs?v=7';
 // Practice chart. All periods share a virtual UTC clock, 30-second quotes and a synthetic backfill.
 const step=30000,day=86400000,epoch=Date.UTC(2026,11,13,9),week=day*7;
 export const frames={'30s':step,'1m':60000,'3m':180000,'5m':300000,'10m':600000,'15m':900000,'30m':1800000,'45m':2700000,'1h':3600000,'2h':7200000,'3h':10800000,'4h':14400000,'6h':21600000,'8h':28800000,'12h':43200000,'1D':day,'2D':day*2,'3D':day*3,'1W':week,'2W':week*2,'1M':-1,'3M':-3,'6M':-6,'1Y':-12};
@@ -45,6 +46,22 @@ export function series({symbol,prices,tick,base,increment,digits},frame){
  }
  return bars;
 }
+export function observedBars(source,ticks,f){
+ const rows=new Map();
+ for(const b of source){
+  const t=boundary(b.time,f),v=rows.get(t);
+  if(!v)rows.set(t,{...b,time:t});
+  else{v.high=Math.max(v.high,b.high);v.low=Math.min(v.low,b.low);v.close=b.close;}
+ }
+ const cutoff=source.at(-1)?.time??0;
+ for(const t of ticks){
+  if(t.time<cutoff)continue;
+  const time=boundary(t.time,f),v=rows.get(time);
+  if(v){v.high=Math.max(v.high,t.mid);v.low=Math.min(v.low,t.mid);v.close=t.mid;}
+  else rows.set(time,{time,open:t.mid,high:t.mid,low:t.mid,close:t.mid});
+ }
+ return [...rows.values()].sort((a,b)=>a.time-b.time).slice(-500);
+}
 function ema(values,n){
  let v=values[0];return values.map(x=>(v+=2*(x-v)/(n+1)));
 }
@@ -88,11 +105,25 @@ export function studio(host,{expand=true}={}){
  let config,bars=[],key='',cursor,anchor,drag,offset=0,count=0,layout,shapes=[],store=new Map(),lastWidth;
  const frame=()=>el('frame').value,tool=()=>el('tool').value;
  el('period').value='20';el('frame').value='1m';
+ let feedKey='',candles=[],samples=[],fetched=0,requestId=0,requesting=false;
  function refresh(){
   if(!config)return;
   const next=config.symbol+'-'+frame();
   if(key!==next){offset=0;cursor=anchor=null;shapes=store.get(next)||[];store.set(next,shapes);key=next;}
-  bars=studies(series(config,frame()),+el('period').value);
+  if(config.market){
+   const size=interval(frame()),want=config.symbol+'|'+size;
+   if(want!==feedKey){candles=[];fetched=0;feedKey=want;requestId++;requesting=false;}
+   if(size&&!requesting&&Date.now()-fetched>60000){
+    const id=++requestId;requesting=true;fetched=Date.now();
+    marketHistory(config.symbol,frame()).then(list=>{if(requestId===id)candles=list;}).catch(()=>{}).finally(()=>{if(requestId===id){requesting=false;refresh();}});
+   }
+   bars=studies(observedBars(candles,samples,frame()),+el('period').value);
+   if(!bars.length){
+    ctx.clearRect(0,0,canvas.width,canvas.height);layout=null;el('details').textContent=requesting?'Loading market history…':'No verified observations yet.';
+    return;
+   }
+   if(cursor&&cursor.i>=bars.length)cursor=null;
+  }else bars=studies(series(config,frame()),+el('period').value);
   draw();
  }
  function guide(){
@@ -115,7 +146,7 @@ export function studio(host,{expand=true}={}){
   const lines=active.flatMap(x=>x==='bands'?['upper','lower']:x);
   const fmt=v=>v==null?'—':v.toFixed(config.digits);
   const right=Math.max(65,ctx.measureText(fmt(end.close)).width+12);
-  const width=Math.max(32,W-right),top=12,bottom=H-27-(osc?Math.round(H*.27):0),dx=width/visible;
+  const width=Math.max(32,W-right),top=12,bottom=H-27-(osc?Math.round(H*.27):0),dx=width/Math.max(10,visible);
   const values=part.flatMap(b=>[b.low,b.high,...lines.map(k=>b[k]).filter(v=>v!=null)]);
   const min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.09,10**-config.digits*2);
   const x=i=>(i-start+.5)*dx,y=v=>bottom-(v-min+pad)/(max-min+2*pad)*(bottom-top);
@@ -182,7 +213,7 @@ export function studio(host,{expand=true}={}){
     }
    }
   }
-  const index=p=>({...p,i:Math.round((p.time-bars[0].time)/Math.max(1,bars[1].time-bars[0].time))});
+  const index=p=>({...p,i:Math.round((p.time-bars[0].time)/Math.max(1,(bars[1]?.time||bars[0].time+step)-bars[0].time))});
   const resolve=p=>{
    if(p.time<bars[0].time)return index(p);
    const i=bars.findIndex(b=>b.time===p.time);return {...p,i:i<0?bars.length:i};
@@ -194,8 +225,8 @@ export function studio(host,{expand=true}={}){
    line(x(cursor.i),top,x(cursor.i),H-24,'#fff9',1,[4,4]);badge(cursor.v,gold);
   }
   const detail=stamp(focus.time)+' UTC  ·  '+frame()+'\nO '+fmt(focus.open)+'  H '+fmt(focus.high)+'  L '+fmt(focus.low)+'  C '+fmt(focus.close);
-  el('details').textContent=detail+(lines.length?'\n'+lines.map(k=>k.toUpperCase()+' '+el('period').value+' '+fmt(focus[k])).join('  '):'');
-  canvas.setAttribute('aria-label',config.symbol+' · Synthetic · '+detail);
+  el('details').textContent=(config.market?(requesting?'Loading history…':!candles.length?'Sampled quotes only':'biquote · '+bars.length+' bars')+'\n':'')+detail+(lines.length?'\n'+lines.map(k=>k.toUpperCase()+' '+el('period').value+' '+fmt(focus[k])).join('  '):'');
+  canvas.setAttribute('aria-label',config.symbol+(config.market?' · Indicative · ':' · Synthetic · ')+detail);
   canvas.dataset.count=visible;canvas.dataset.drawings=shapes.length;
  }
  const point=e=>{const box=canvas.getBoundingClientRect();return layout.get(e.clientX-box.left,e.clientY-box.top);};
@@ -251,7 +282,11 @@ export function studio(host,{expand=true}={}){
  }
  new ResizeObserver(()=>{if(lastWidth!==canvas.clientWidth){lastWidth=canvas.clientWidth;count=0;}draw();}).observe(canvas);
  return data=>{
-  if(config&&data.symbol===config.symbol&&data.tick===config.tick&&data.prices===config.prices&&data.base===config.base)return;
+  if(data.market){
+   if(config?.symbol!==data.symbol)samples=[];
+   if(data.quote&&(!samples.length||data.quote.time>samples.at(-1).time)){samples.push(data.quote);if(samples.length>4000)samples.shift();}
+  }
+  if(!data.market&&config&&data.symbol===config.symbol&&data.tick===config.tick&&data.prices===config.prices&&data.base===config.base)return;
   if(config&&data.symbol===config.symbol&&data.tick!==config.tick)cursor=null;
   config=data;refresh();
  };

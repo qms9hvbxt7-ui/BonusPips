@@ -1,25 +1,38 @@
-import {studio} from './chart.mjs?v=6';
-import {transfer,checkCurrency,ratioFor,settings,MARKETS,fresh,quote,pnl,exitPrice,metrics,preview as orderPreview,sizeForRisk,place,protection,modify,cancel,candles,performanceStats,close as closePosition,advance,validate} from './engine.mjs?v=5';
-const $=id=>document.getElementById(id),KEY='bonuspips.practice.v1';
+import {signed,record,logout} from '../member.mjs?v=7';
+import {latest,status,applyMarket} from './market.mjs?v=7';
+const query=new URLSearchParams(location.search),lesson=query.get('lesson')==='1',linked=!lesson;
+const cloud=linked&&!query.has('guest')&&signed();
+let quotes={},offline=false,triggerEdited=false,initial=true;
+function session(sym){return lesson?'Lesson':status(sym,quotes[sym]);}
+function allowed(sym){return lesson||session(sym)==='Open'&&state.prices[sym].at(-1)===quotes[sym].mid;}
+function guard(sym){if(!allowed(sym))throw Error(session(sym)==='Open'?'Refreshing the quote. Please retry.':session(sym)+' · Orders paused for '+sym+'.');}
+import {studio} from './chart.mjs?v=7';
+import {transfer,checkCurrency,ratioFor,settings,MARKETS,fresh,quote,pnl,exitPrice,metrics,preview as orderPreview,sizeForRisk,place,protection,modify,cancel,candles,performanceStats,close as closePosition,advance,validate} from './engine.mjs?v=7';
+const $=id=>document.getElementById(id),KEY=lesson?'bonuspips.practice.v1':'bp.indicative.guest.v1';
 const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
 const formatMoney=(n,c)=>c.code==='USD'?dollars(n):new Intl.NumberFormat('en-US',{style:'currency',currency:c.code,currencyDisplay:'code',minimumFractionDigits:2,maximumFractionDigits:4}).format(n*c.rate);
 const money=n=>formatMoney(n,state.currency);
 const price=(n,s=symbol)=>Number(n).toFixed(MARKETS[s].digits);
 const date=s=>new Date(s).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 let state=fresh(),symbol='EURUSD',side='buy',timer=null,toastTimer=null,storageOK=true,confirmAction=null,confirmFocus=null;
-const cloud=document.body.hasAttribute('data-account');
+
 let invite,inviteBusy=false,syncToken,writing=false,queued=null,failed=false;
 if(cloud){
+ $('main').hidden=true;$('loading').hidden=false;
  try{
-  const response=await fetch('/api/account',{cache:'no-store'});
-  if(response.status===401){location.replace('/');throw Error();}
+  const response=await record('/api/account',{cache:'no-store'});
+  if(response.status===401){location.replace('/trading/login/');throw Error();}
   if(!response.ok)throw Error();
   const saved=await response.json();
   state=validate(saved.state);syncToken=saved.token;invite=saved.invite;
   $('main').hidden=false;
   $('loading').hidden=true;
+  const login=document.querySelector('.account-links .login');login.textContent='Log out';login.href='/trading/login/';
+  login.onclick=async e=>{e.preventDefault();if(writing||inviteBusy)return notify('Wait for the current save to finish.');$('main').hidden=true;await logout();};
+  document.querySelector('.session-tools h2').textContent='Saved practice account';
+  document.querySelector('.session-tools p').textContent='Check that your changes are saved before switching devices. Download a backup to keep a separate copy.';
  }catch{
-  $('loading').textContent='Your saved practice account could not load. Check your connection and sign in again.';
+  $('loading').textContent='Your demo account could not load. Check your connection and sign in again.';
   throw Error('Account unavailable');
  }
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
@@ -34,7 +47,7 @@ async function saveCloud(){
  try{
   while(queued){
    const snapshot=queued;queued=null;
-   const r=await fetch('/api/account',{method:'PUT',headers:{'Content-Type':'application/json','X-Practice':'1'},body:'{"token":'+JSON.stringify(syncToken)+',"state":'+snapshot+'}'});
+   const r=await record('/api/account',{method:'PUT',headers:{'Content-Type':'application/json','X-Practice':'1'},body:'{"token":'+JSON.stringify(syncToken)+',"state":'+snapshot+'}'});
    if(!r.ok)throw Error(r.status===409?'Account changed on another device.':'Account sync interrupted.');
    syncToken=(await r.json()).token;
   }
@@ -49,7 +62,13 @@ catch{storageOK=false;storageWarning('Saved data could not be read, or browser s
 function storageWarning(message){$('storage-warning').textContent=message;$('storage-warning').hidden=false;}
 function notify(message,error=false){clearTimeout(toastTimer);$('status').textContent=message;$('status').classList.toggle('error',error);$('status').hidden=false;toastTimer=setTimeout(()=>$('status').hidden=true,6500);}
 function stop(){if(timer)clearInterval(timer);timer=null;renderControls();}
-function renderControls(){const playing=!!timer;$('play').textContent=playing?'Pause simulation':'Run simulation';$('play').setAttribute('aria-pressed',playing);$('market-state').classList.toggle('running',playing);$('market-state').innerHTML='<i aria-hidden="true"></i> Simulation '+(playing?'running':'paused');}
+function renderControls(){
+ if(linked){
+  $('market-state').textContent=session(symbol)+' · '+symbol;
+  const t=quotes[symbol];
+  $('feed-info').textContent=(offline?'Feed interrupted. ':'')+(t?'Last quote '+new Date(t.time).toUTCString():'Waiting for an indicative quote.');
+  return;
+ }const playing=!!timer;$('play').textContent=playing?'Pause simulation':'Run simulation';$('play').setAttribute('aria-pressed',playing);$('market-state').classList.toggle('running',playing);$('market-state').innerHTML='<i aria-hidden="true"></i> Simulation '+(playing?'running':'paused');}
 function persist(){
  if(cloud){saveCloud();return;}
  if(storageOK)try{localStorage.setItem(KEY,JSON.stringify(state));$('storage-warning').hidden=true;}
@@ -77,7 +96,7 @@ function inputs(){
 }
 let customLevels=false;
 function defaults(){
- customLevels=false;
+ customLevels=false;triggerEdited=false;
  const q=quote(state,symbol),c=MARKETS[symbol],kind=$('kind').value,buy=side==='buy',above=buy===(kind==='stop');
  $('trigger-box').hidden=kind==='market';
  $('trigger-side').textContent=buy?'Ask':'Bid';
@@ -87,7 +106,7 @@ function defaults(){
  setLevels();
 }
 function setLevels(){
- const q=quote(state,symbol),c=MARKETS[symbol],dist=c.base*.002,buy=side==='buy';
+ const q=quote(state,symbol),c=MARKETS[symbol],dist=(linked?q.mid:c.base)*.002,buy=side==='buy';
  const anchor=$('kind').value==='market'?(buy?q.ask:q.bid):Number($('trigger').value);
  if(anchor>0){
   $('stop-loss').value=price(anchor+(buy?-1:1)*(dist+c.spread));
@@ -144,7 +163,7 @@ function editPosition(p){
  editPreview();$('edit-dialog').showModal();
 }
 function preview(){
- try{const p=orderPreview(state,inputs());$('planned-loss').textContent=money(p.risk)+' · '+(p.risk/metrics(state).equity*100).toFixed(2)+'%';$('required-margin').textContent=money(p.margin);$('spread-cost').textContent=money(p.spreadCost);$('reward-risk').textContent=p.reward===null?'No target':(p.reward/p.risk).toFixed(2)+' : 1';$('order-error').textContent='';$('review').disabled=false;}
+ try{guard(symbol);const p=orderPreview(state,inputs());$('planned-loss').textContent=money(p.risk)+' · '+(p.risk/metrics(state).equity*100).toFixed(2)+'%';$('required-margin').textContent=money(p.margin);$('spread-cost').textContent=money(p.spreadCost);$('reward-risk').textContent=p.reward===null?'No target':(p.reward/p.risk).toFixed(2)+' : 1';$('order-error').textContent='';$('review').disabled=false;}
  catch(e){for(const id of ['planned-loss','required-margin','spread-cost','reward-risk'])$(id).textContent='—';$('order-error').textContent=e.message;$('review').disabled=true;}
 }
 function setupMarkets(){for(const [s,c] of Object.entries(MARKETS)){const b=document.createElement('button');b.type='button';b.className='market-row';b.dataset.symbol=s;b.innerHTML=`<span><strong>${s}</strong><small>${c.group}</small></span><span><strong data-price></strong><small data-ratio></small></span>`;b.addEventListener('click',()=>{symbol=s;defaults();render();});$('watchlist').append(b);}}
@@ -156,7 +175,8 @@ $('cx-symbol').onchange=()=>{
 function chart(){
  $('cx-symbol').value=symbol;
  const spec=MARKETS[symbol];
- plot({symbol,prices:state.prices[symbol],tick:state.tick,base:spec.base,increment:spec.step,digits:spec.digits});
+ plot({market:linked,quote:quotes[symbol],symbol,prices:state.prices[symbol],tick:state.tick,base:spec.base,increment:spec.step,digits:spec.digits});
+ if(linked)return;
  const values=state.prices[symbol],c=MARKETS[symbol],lo=Math.min(...values),hi=Math.max(...values),pad=Math.max((hi-lo)*.22,c.step*3),min=lo-pad,max=hi+pad;
  const x=i=>20+i/(values.length-1)*660,y=v=>260-(v-min)/(max-min)*230,path=values.map((v,i)=>(i?'L':'M')+x(i).toFixed(2)+','+y(v).toFixed(2)).join(' ');
  let grid='';for(let i=0;i<5;i++){const v=min+(max-min)*i/4,yp=y(v);grid+=`<line x1="20" y1="${yp}" x2="690" y2="${yp}" stroke="#33564c" stroke-dasharray="3 5"/><text x="702" y="${yp+4}" fill="#b5c9bf" font-size="17" font-family="Arial">${price(v)}</text>`;}
@@ -166,6 +186,21 @@ function chart(){
  $('price-chart').innerHTML=`<title id="chart-title">${symbol} synthetic mid-price chart</title><desc id="chart-desc">Last ${values.length} generated prices. Current synthetic mid-price ${price(last)}. Not live market data.</desc><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#edcc89" stop-opacity=".18"/><stop offset="100%" stop-color="#edcc89" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${path} L680,280 L20,280 Z" fill="url(#chart-fill)"/><path d="${path}" fill="none" stroke="#edcc89" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="680" cy="${y(last)}" r="4" fill="#edcc89"/><text x="20" y="295" fill="#b5c9bf" font-size="10" font-family="Arial">EARLIER STEPS</text><text x="648" y="295" fill="#b5c9bf" font-size="10" font-family="Arial">NOW</text>`;
 }
 function colour(el,n){el.classList.toggle('positive',n>1e-6);el.classList.toggle('negative',n<-.000001);}
+function paintSessions(){
+ if(!linked)return;
+ for(const row of document.querySelectorAll('.market-row')){
+  const id=row.dataset.symbol,t=quotes[id];
+  row.querySelector('[data-price]').textContent=t?price(t.mid,id):'—';
+  row.querySelector('[data-ratio]').textContent=session(id)+' · 1:'+ratioFor(state,id);
+ }
+ const t=quotes[symbol];$('mid-price').textContent=t?price(t.mid):'—';
+ if(!allowed(symbol))for(const id of ['buy-price','sell-price'])$(id).textContent='—';
+ for(const b of document.querySelectorAll('[data-close-position],[data-edit]')){
+  const p=state.positions.find(p=>p.id===Number(b.dataset.closePosition||b.dataset.edit));
+  if(p)b.disabled=!allowed(p.symbol);
+ }
+ $('close-all').disabled=!state.positions.length||state.positions.some(p=>!allowed(p.symbol));
+}
 function render(){
  const m=metrics(state),q=quote(state,symbol);
  for(const el of document.querySelectorAll('[data-unit]'))el.textContent=state.currency.code;
@@ -182,7 +217,7 @@ function render(){
  $('position-count').textContent=state.positions.length;$('history-count').textContent=state.history.length;$('positions-empty').hidden=state.positions.length>0;$('positions-table').hidden=!state.positions.length;$('close-all').disabled=!state.positions.length;
  $('positions-body').innerHTML=state.positions.map(p=>{const out=exitPrice(state,p),profit=pnl(p,out);return `<tr><td><strong>${p.symbol}</strong><small>${p.side.toUpperCase()} · #${p.id}</small></td><td>${p.lots.toFixed(2)}</td><td>${price(p.entry,p.symbol)}</td><td>${price(out,p.symbol)}</td><td>${price(p.sl,p.symbol)}<small>${p.tp===null?'No target':price(p.tp,p.symbol)}</small></td><td class="${profit>=0?'positive':'negative'}">${money(profit)}</td><td class="trade-actions"><button data-edit="${p.id}" aria-label="Edit position ${p.id} ${p.symbol}">Edit</button> <button data-close-position="${p.id}" aria-label="Close practice position ${p.id} ${p.symbol}">Close</button></td></tr>`;}).join('');
  $('history-body').innerHTML=state.history.slice(0,100).map(p=>`<tr><td><strong>${p.symbol}</strong><small>${p.side.toUpperCase()} · #${p.id}</small></td><td>${p.lots.toFixed(2)}</td><td>${price(p.entry,p.symbol)} → ${price(p.exit,p.symbol)}</td><td>${date(p.closedAt)}<small>Step ${p.closedTick}</small></td><td>${p.reason}</td><td class="${p.profit>=0?'positive':'negative'}">${money(p.profit)}</td></tr>`).join('');
- const wins=state.history.filter(t=>t.profit>0).length;$('history-summary').textContent=state.history.length?`${state.history.length} closed · ${wins} profitable · realised ${money(state.history.reduce((sum,p)=>sum+p.profit,0))} · simulated results only`:'No closed trades yet. Close a position or advance to its stop or target.';renderActivity();chart();preview();renderControls();
+ const wins=state.history.filter(t=>t.profit>0).length;$('history-summary').textContent=state.history.length?`${state.history.length} closed · ${wins} profitable · realised ${money(state.history.reduce((sum,p)=>sum+p.profit,0))} · simulated results only`:'No closed trades yet. Close a position or advance to its stop or target.';renderActivity();chart();preview();renderControls();paintSessions();
 }
 function reviewDialog(title,body,label,action){stop();confirmFocus=document.activeElement;confirmAction=action;$('confirm-title').textContent=title;$('confirm-body').innerHTML=body;$('confirm-action').textContent=label;$('confirm-dialog').showModal();}
 function grid(items){return '<div class="review-grid">'+items.map(([label,value])=>`<div><small>${label}</small><strong>${value}</strong></div>`).join('')+'</div>';}
@@ -190,19 +225,20 @@ function reviewOrder(event){
  event.preventDefault();stop();if(!syncBeforeAction())return;
  try{
   const input=inputs(),p=orderPreview(state,input),queued=input.kind!=='market';
-  const notes=queued?'Estimates use your trigger. When the price reaches it, the simulator checks margin, stops and risk again. The order can fill at a different price or be rejected.':'Virtual funds and a synthetic quote. Stops may fill beyond the selected level.';
+  guard(symbol);const notes=queued?'Estimates use your trigger. When the price reaches it, the simulator checks margin, stops and risk again. The order can fill at a different price or be rejected.':lesson?'Virtual funds and a generated quote.':'Indicative market price, simulated fill. The price can move before confirmation.';
   reviewDialog(queued?'Review pending order':'Review practice order',
    grid([['Market / direction',p.symbol+' · '+p.side.toUpperCase()],['Type',input.kind.toUpperCase()],['Volume',p.lots.toFixed(2)+' lots'],[queued?'Trigger':'Entry quote',price(p.entry)],['Virtual margin',money(p.margin)],['Spread cost',money(p.spreadCost)],['Stop loss',price(p.sl)],['Take profit',p.tp===null?'None':price(p.tp)],['Planned stop loss',money(p.risk)]])+
    '<p class="modal-note">'+notes+' No real trade will be sent.</p>',
    queued?'Queue practice order':'Place practice order',()=>{
-    if(mutate(s=>place(s,input))){
+    if(mutate(s=>{guard(input.symbol);place(s,input);})){
      activityTab(queued?'pending':'positions');
-     notify(queued?'Pending order saved. Advance the simulation to move prices.':'Practice position opened. Advance the simulation to see how it changes.');
+     notify(queued?'Pending practice order saved.':'Practice position opened.');
     }
    });
  }catch(e){notify(e.message,true);}
 }
 function step(){
+ if(linked)return;
  let closed=[];const events=[];
  if(!mutate(s=>{closed=advance(s,events);}))return;
  const messages=closed.map(p=>p.symbol+' · '+p.reason+' ('+money(p.profit)+')');
@@ -272,12 +308,12 @@ $('positions-body').addEventListener('click',event=>{
  const edit=event.target.closest('[data-edit]');
  if(edit){const p=state.positions.find(item=>item.id===Number(edit.dataset.edit));if(p)editPosition(p);return;}
  const b=event.target.closest('[data-close-position]');if(!b)return;const id=Number(b.dataset.closePosition),p=state.positions.find(p=>p.id===id);if(!p)return;
- reviewDialog('Close practice position?',grid([['Position',`${p.symbol} · ${p.side.toUpperCase()}`],['Virtual P&L',money(pnl(p,exitPrice(state,p)))],['Exit quote',price(exitPrice(state,p),p.symbol)],['Volume',p.lots.toFixed(2)+' lots']]),'Close position',()=>{if(mutate(s=>closePosition(s,id))){notify('Practice position closed and added to history.');$('positions-tab').focus();}});
+ reviewDialog('Close practice position?',grid([['Position',`${p.symbol} · ${p.side.toUpperCase()}`],['Virtual P&L',money(pnl(p,exitPrice(state,p)))],['Exit quote',price(exitPrice(state,p),p.symbol)],['Volume',p.lots.toFixed(2)+' lots']]),'Close position',()=>{if(mutate(s=>{guard(p.symbol);closePosition(s,id);})){notify('Practice position closed and added to history.');$('positions-tab').focus();}});
 });
-$('close-all').addEventListener('click',()=>reviewDialog('Close all practice positions?',`<p class="modal-note">Close ${state.positions.length} positions at current synthetic exit quotes. Pending orders remain queued. Combined virtual P&amp;L: <strong>${money(metrics(state).unrealised)}</strong>.</p>`,'Close all positions',()=>{if(mutate(s=>{for(const p of [...s.positions])closePosition(s,p.id,'Close all');})){notify('All practice positions closed.');activityTab('history',true);}}));
+$('close-all').addEventListener('click',()=>reviewDialog('Close all practice positions?',`<p class="modal-note">Close ${state.positions.length} positions at current practice quotes. Pending orders remain queued. Combined virtual P&amp;L: <strong>${money(metrics(state).unrealised)}</strong>.</p>`,'Close all positions',()=>{if(mutate(s=>{for(const p of [...s.positions]){guard(p.symbol);closePosition(s,p.id,'Close all');}})){notify('All practice positions closed.');activityTab('history',true);}}));
 for(const id of ['stop-loss','take-profit'])$(id).addEventListener('input',()=>{customLevels=true;});
 $('kind').addEventListener('change',()=>{stop();defaults();preview();});
-$('trigger').addEventListener('input',()=>{if(!customLevels)setLevels();preview();});
+$('trigger').addEventListener('input',()=>{triggerEdited=true;if(!customLevels)setLevels();preview();});
 for(const button of document.querySelectorAll('[data-mode]')){
  button.addEventListener('click',()=>{
   mode=Number(button.dataset.mode);
@@ -301,7 +337,7 @@ $('edit-form').addEventListener('submit',e=>{
  e.preventDefault();editPreview();if($('save-levels').disabled)return;
  const stop=$('edit-stop').value,target=$('edit-target').value;
  $('edit-dialog').close();
- if(mutate(s=>modify(s,editingId,stop,target))){notify('Practice stop and target updated.');$('positions-tab').focus();}
+ if(mutate(s=>{guard(s.positions.find(p=>p.id===editingId).symbol);modify(s,editingId,stop,target);})){notify('Practice stop and target updated.');$('positions-tab').focus();}
 });
 for(const [i,tab] of tabs.entries()){
  $(tab+'-tab').addEventListener('click',()=>activityTab(tab));
@@ -315,19 +351,19 @@ $('export-csv').addEventListener('click',()=>{
  const headers=['simulation_only','id','symbol','side','lots','entry','exit','stop_loss','take_profit','profit_usd','opened_at','closed_at','reason'],rows=state.history.map(t=>['YES',t.id,t.symbol,t.side,t.lots,t.entry,t.exit,t.sl,t.tp??'',t.profit.toFixed(2),new Date(t.openedAt).toISOString(),new Date(t.closedAt).toISOString(),t.reason]),cell=x=>'"'+String(x).replaceAll('"','""')+'"';
  download('bonuspips-simulated-history.csv','\uFEFF'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');notify('Simulated trade history exported.');
 });
-$('backup').addEventListener('click',()=>{download('bonuspips-practice-backup.json',JSON.stringify(state,null,2),'application/json');notify('Backup downloaded. Keep it to restore this practice account.');});
+$('backup').addEventListener('click',()=>{download('bonuspips-practice-backup.json',JSON.stringify({...state,marketMode:linked?'indicative':'lesson'},null,2),'application/json');notify('Backup downloaded. Keep it to restore this practice account.');});
 $('restore').addEventListener('click',()=>{stop();$('restore-file').click();});
 $('restore-file').addEventListener('change',async()=>{
  const file=$('restore-file').files[0];$('restore-file').value='';if(!file)return;
- try{if(file.size>2000000)throw Error('Choose a BonusPips JSON backup smaller than 2 MB.');const imported=validate(JSON.parse(await file.text()));if(!syncBeforeAction())return;
-  reviewDialog('Restore practice account?',`<p class="modal-note">Replace the current practice account with the backup: <strong>${dollars(imported.balance)+' USD'}</strong> balance, ${imported.orders.length} pending orders, ${imported.positions.length} open positions and ${imported.history.length} closed trades. Save the current account first if you want to keep it.</p>`,'Restore backup',()=>{if(!syncBeforeAction())return;const revision=state.revision+1;state=imported;state.revision=revision;storageOK=true;$('order-update').hidden=true;persist();defaults();render();activityTab('positions');notify('Practice backup restored. Simulation remains paused.');});
+ try{if(file.size>2000000)throw Error('Choose a BonusPips JSON backup smaller than 2 MB.');const raw=JSON.parse(await file.text());if((raw.marketMode==='indicative')!==linked&&(raw.positions?.length||raw.orders?.length))throw Error('Close positions and cancel pending orders before moving between price modes.');const imported=validate(raw);if(!syncBeforeAction())return;
+  reviewDialog('Restore practice account?',`<p class="modal-note">Replace the current practice account with the backup: <strong>${dollars(imported.balance)+' USD'}</strong> balance, ${imported.orders.length} pending orders, ${imported.positions.length} open positions and ${imported.history.length} closed trades. Save the current account first if you want to keep it.</p>`,'Restore backup',()=>{if(!syncBeforeAction())return;const revision=state.revision+1;state=imported;state.revision=revision;storageOK=true;$('order-update').hidden=true;persist();defaults();render();activityTab('positions');notify('Practice backup restored.');});
  }catch(e){notify(e instanceof SyntaxError?'Invalid JSON backup. Your current session has been kept.':e.message,true);}
 });
 $('reset').addEventListener('click',()=>reviewDialog('Start a fresh practice account?','<p class="modal-note">Clear this prototype’s pending orders, positions, wallet activity and history and restart with your selected virtual balance. Save a backup first to keep the session. Your market desk journal and other BonusPips tools are unaffected.</p>','Reset practice account',()=>{if(!syncBeforeAction())return;const revision=state.revision+1;state={...fresh(state.starting,state.leverage),currency:state.currency};state.revision=revision;storageOK=true;$('order-update').hidden=true;persist();defaults();render();activityTab('positions');notify('New practice account ready.');}));
 window.addEventListener('storage',event=>{
  if(cloud)return;
  if(event.key!==KEY&&event.key!==null)return;stop();$('order-update').hidden=true;$('settings').close();if($('wallet').open)$('wallet').close();if($('edit-dialog').open)$('edit-dialog').close();if($('confirm-dialog').open)$('confirm-dialog').close();
- try{state=event.newValue?validate(JSON.parse(event.newValue)):fresh();storageOK=true;defaults();render();$('save-status').textContent='Updated from another tab';notify('Account updated in another tab. Simulation is paused.');}
+ try{state=event.newValue?validate(JSON.parse(event.newValue)):fresh();storageOK=true;defaults();render();$('save-status').textContent='Updated from another tab';notify('Account updated in another tab.');}
  catch{storageOK=false;storageWarning('Another tab wrote unreadable data. Your current session remains available; export a backup.');}
 });
 
@@ -401,7 +437,7 @@ async function checkWithdrawal(amount,c){
  if(writing||inviteBusy||failed)return notify('Refresh your account before retrying.',true);
  inviteBusy=true;$('save-status').textContent='Verifying withdrawal…';
  try{
-  const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Practice':'1'},body:JSON.stringify({action:'withdraw',token:syncToken,amount,code:c.code,rate:c.rate}),signal:AbortSignal.timeout(14000)});
+  const r=await record('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Practice':'1'},body:JSON.stringify({action:'withdraw',token:syncToken,amount,code:c.code,rate:c.rate}),signal:AbortSignal.timeout(14000)});
   const data=await r.json();
   if(!r.ok){$('save-status').textContent='Withdrawal not saved';notify(data.error||'Sign in again to continue.',true);return;}
   state=validate(data.state);syncToken=data.token;invite=data.invite;render();$('save-status').textContent='Saved to account';
@@ -412,7 +448,7 @@ async function checkWithdrawal(amount,c){
 function showInvite(){
  if(!cloud)return;
  $('invite-guest').hidden=true;$('invite-member').hidden=false;
- $('my-invite').value=location.origin+'/?ref='+invite.code;
+ $('my-invite').value=location.origin+'/trading/login/?ref='+invite.code;
  $('credits').textContent=(invite.joined?(invite.eligible?'Your withdrawal qualified. ':'Waiting for a £1,000 practice withdrawal. '):'')+invite.total+' joined · '+invite.qualified+' qualified · '+invite.available+' available · '+invite.claimed+' claimed';
  $('claim').hidden=invite.available<1;$('redeem').hidden=invite.joined;
 }
@@ -422,7 +458,7 @@ async function invitation(action){
  if(writing||failed){feedback.textContent=failed?'Reload the saved account first.':'Wait until the account finishes saving.';return;}
  inviteBusy=true;feedback.textContent='Checking account…';
  try{
-  const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Practice':'1'},body:JSON.stringify({action,token:syncToken,code:$('invite-code').value.trim().toUpperCase()}),signal:AbortSignal.timeout(12000)});
+  const r=await record('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Practice':'1'},body:JSON.stringify({action,token:syncToken,code:$('invite-code').value.trim().toUpperCase()}),signal:AbortSignal.timeout(12000)});
   const data=await r.json();
   if(!r.ok){feedback.textContent=data.error||'Sign in again to continue.';return;}
   if(data.state){state=validate(data.state);syncToken=data.token;render();$('save-status').textContent='Saved to account';}
@@ -478,3 +514,40 @@ $('fx-rate').onclick=async()=>{
   fxSource='Reference '+new Date(data.time_last_update_unix*1000).toISOString().slice(0,10);plotPair();
  }catch{if(id===fetchId)$('fx-status').textContent='Reference unavailable. Enter a practice rate and tap Draw chart.';}
 };
+
+if(lesson){
+ document.querySelector('.notice p').textContent='Offline lesson · Generated prices and separate guest history. Market hours do not apply.';
+ document.querySelector('.chart-disclaimer').textContent='Each step advances the synthetic clock by 30 seconds. No orders reach a broker.';
+ document.querySelector('.markets .micro').textContent='LESSON';
+ document.querySelector('.market-note').lastChild.textContent=' Generated prices.';
+ document.querySelector('.quote-summary small').textContent='Generated mid-price';
+}else{
+ $('step').parentElement.hidden=true;document.querySelector('.cx-legacy').hidden=true;
+ let fetching=false,lastPoll=0;
+ async function updateFeed(){
+  if(document.hidden||fetching||inviteBusy||failed||Date.now()-lastPoll<2500)return;
+  fetching=true;lastPoll=Date.now();
+  try{
+   const incoming=await latest();
+   if(document.hidden||inviteBusy||failed||!syncBeforeAction())return;
+   const next=structuredClone(state);
+   for(const [id,t] of Object.entries(incoming))if(t&&t.time<(quotes[id]?.time||0))incoming[id]=null;
+   const {closed,events}=applyMarket(next,incoming,Date.now());
+   const arrived=!quotes[symbol]&&incoming[symbol];
+   quotes=incoming;offline=false;state=next;
+   if(closed.length||events.length){
+    state.revision++;persist();
+    $('order-update').hidden=false;
+    $('order-update').textContent=[...closed.map(t=>t.symbol+' · '+t.reason),...events.map(e=>e.order.symbol+' · '+(e.error||'Filled'))].join(' · ');
+   }
+   if(!customLevels&&!triggerEdited&&(initial||arrived||$('kind').value==='market'))defaults();
+   initial=false;render();
+  }catch{offline=true;quotes={};paintSessions();renderControls();preview();}
+  finally{fetching=false;}
+ }
+ function clock(){if(document.hidden)return;paintSessions();renderControls();preview();}
+ setInterval(clock,1000);setInterval(updateFeed,5000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();updateFeed();}});
+ window.addEventListener('online',updateFeed);
+ updateFeed();
+}
