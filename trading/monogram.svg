@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="url(#alloy)"><defs><linearGradient id="alloy" x1="0" y1="0" x2="0.85" y2="1"><stop stop-color="#9c7243"/><stop offset=".25" stop-color="#fff0c7"/><stop offset=".5" stop-color="#d1a86d"/><stop offset=".72" stop-color="#ffedc3"/><stop offset="1" stop-color="#b08046"/></linearGradient></defs><path fill-rule="evenodd" d="M8 11H42C64 11 70 35 51 42C76 48 68 75 44 75H8V73L17 70V16L8 13ZM27 14V41H37C57 41 57 14 37 14ZM27 44V72H39C61 72 61 44 40 44Z"/><path d="M35 24H68C99 24 99 59 68 59H55V84L65 87V89H35V87L45 84V29L35 26ZM55 27V56H66C85 56 85 27 66 27Z" fill-rule="evenodd" stroke="#0c2c26" stroke-width="1.6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<g fill="#d8c49e" fill-rule="evenodd">
+  <path transform="translate(0 -2) scale(1 .9)" d="M5 8H32C48 8 59 13.1 59 23.6C59 32.2 50.9 37.5 40.7 39.1C55.8 39.9 66 45.3 66 54C66 64.5 54 70 35 70H5V68.7C12.8 68.4 14.1 67 14.1 61.8V17C14.1 10.8 12.8 9.7 5 9.3Z
+  M23.1 10.3V38.3H30.7C43 38.3 49.1 33 49.1 23.6C49.1 14.7 43.2 9.9 31.9 9.9Q27 9.9 23.1 10.3Z
+  M23.1 40.4V61.5C23.1 66 25.6 68 34.3 68C48 68 56 63 56 54C56 46 47.4 40.4 32.3 40.4Z"/>
+  <path d="M30 32.5H67C83 32.5 93 37.6 94 49C94 61 82 67 66 67Q58 67 51 65.3V83C51 90.1 53 91.7 62 92V93.4H32V92C40 91.7 42 90.1 42 83V43Q42 34.4 30 34.4Z
+ M51 34.8V63.3Q56 64.9 64.6 64.9C77 64.9 84 58.4 84 49C83 39.1 76.6 34.4 64.1 34.4Q56 34.4 51 34.8Z"/>
+</g>
+</svg>
