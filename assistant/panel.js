@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import {budgetFilter,warrantyDays,fxComparison} from './facts.js';
+import {isNews,bulletin,tradingHelp} from './markets.mjs?v=5';
 const el = id => document.getElementById(id);
 const topics = {
   arts:['Find art within a budget','Explore by artist'],
   ownly:['Draft a seller message','Plan a service reminder'],
   skills:['Practise an interview','Build an evidence statement'],
-  fx:['Review a trade','Explain daily FX rates']
+  fx:['Market news','Margin on $10000 at 1:2000','Referral rules','Review a trade','Explain daily FX rates']
 };
 const start = new URLSearchParams(location.search).get('area');
 el('area').value = Object.hasOwn(topics,start) ? start : 'arts';
@@ -114,13 +115,28 @@ async function submit(raw){
   const q=raw.trim();if(!q||busy)return;const version=generation;busy=true;el('send').disabled=true;
   line('You',q,true);el('question').value='';history.push({role:'user',content:q});history=history.slice(-9);
   try{
-    const answer=await guided(q);if(version!==generation)return;
+    const fx=el('area').value==='fx';
+    if(fx&&isNews(q)&&!/(withdraw|deposit|refer|bonus(?!pips)|account|login|sign up|wallet)/i.test(q)){
+      step='';detail='';el('status').textContent='Checking official releases…';
+      const {text,links}=await bulletin(q);
+      if(version!==generation)return;
+      const row=line('Market desk',text);
+      for(const [title,url] of links){
+        const a=document.createElement('a');a.textContent=title;a.href=url;a.rel='noopener noreferrer';a.target='_blank';
+        a.style.cssText='display:block;padding:10px 0;color:#124f42;text-decoration:underline;line-height:1.4';row.append(a);
+      }
+      row.scrollIntoView({block:'start'});history.push({role:'assistant',content:text});
+      el('status').textContent=loaded?'Open-ended AI is ready.':'Guided help is ready.';
+      busy=false;el('send').disabled=false;return;
+    }
+    const instant=fx&&!step?tradingHelp(q):'';
+    const answer=instant||await guided(q);if(version!==generation)return;
     if(!answer&&loaded){
       engine.post({type:'reply',messages:[{role:'system',content:'You are the BonusPips assistant for '+el('area').selectedOptions[0].textContent+'. Respond briefly to the latest message using prior turns. Never claim to perform actions, verify evidence or know live prices. Give educational information only.'},...history]});watchdog();el('status').textContent='Writing a reply…';return;
     }
-    const text=answer||'Choose one of the prompts above for step-by-step help, or enable open-ended AI to ask in your own words.';
+    const text=answer||(fx?'I need more detail to answer that reliably. Which instrument and timeframe, or which part of the terminal? Ask “Market news” for official releases, or enable on-device AI for open-ended questions.':'Choose a topic above for guided help, or enable open-ended AI.');
     line('BonusPips guide',text);history.push({role:'assistant',content:text});
-  }catch{if(version===generation)line('BonusPips guide','The catalogue could not be loaded. Please try again.');}
+  }catch{if(version===generation)line('BonusPips guide','I could not retrieve that information. Please retry or ask about another topic.');}
   if(version===generation){busy=false;el('send').disabled=false;}
 }
 el('ask').onsubmit=e=>{e.preventDefault();submit(el('question').value);};
