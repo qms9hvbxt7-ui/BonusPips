@@ -1,0 +1,21 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Sign in · BonusPips · Skill Proof</title>
+<link rel="icon" href="/trading/monogram.svg"><link rel="stylesheet" href="/trading/world.css?v=7">
+<style>*{box-sizing:border-box}body{margin:0;background:#292f65;color:#fff8e8;font:16px/1.55 system-ui}main{max-width:540px;margin:5vh auto;padding:22px}header{padding:20px max(20px,5vw)}header a{display:flex;align-items:center;gap:14px;font:26px Georgia;text-decoration:none}a{color:#ecd4a3}h1{font:clamp(39px,7vw,62px)/1.06 Georgia;letter-spacing:-.04em;margin:12px 0 22px}p{color:#dae6dc}.eyebrow{letter-spacing:.22em;font-size:12px;color:#dfca98}button,.resume{width:100%;font:600 16px system-ui;background:#ebd4a4;border:1px solid #ebd4a4;padding:16px;color:#102d23;cursor:pointer;margin:7px 0;border-radius:7px;text-align:center}.resume{display:block}.resume[hidden]{display:none}button+button{color:#f5ead4;background:none}button:disabled{opacity:.6}small{color:#ccdacd;font-size:14px}footer{border-top:1px solid #456158;margin:30px 0 100px;padding-top:18px}#status{color:#ffe3a6}</style>
+</head><body><header><a href="/skill-proof/"><img src="/trading/monogram.svg" width="44" alt="">BonusPips · Skill Proof</a></header>
+<main><div class="eyebrow">SKILL PROOF / BONUSPIPS</div><h1>Sign up or log in</h1><p>Already use BonusPips? Use the same passkey here. Skill Proof records are saved separately from your other workspaces. Confirm with Face ID, a fingerprint or your device PIN. BonusPips never sees your PIN or biometric data.</p>
+
+<a id="resume" class="resume" hidden>Open Skill Proof</a><button id="login">Log in with a passkey</button><button id="register">Create a new account</button>
+<p id="status" role="status"></p><small>Creating a new passkey starts a separate account. Save it in a synced password manager to return on another device. Without that passkey you cannot recover the account. Sign-in lasts up to 12 hours in this tab.</small>
+<footer><a href="/skill-proof/device-workspace/">Use offline workspace</a> · <a href="/privacy/">Privacy</a> · <a href="https://skill-proof-test-preview.dhamex1.chatgpt.site/">Previous account archive</a><p>Older ChatGPT accounts stay separate. Use the archive to retrieve work. This sign-in does not migrate it.</p></footer></main>
+<script type="module">
+import {authenticate,signed} from '/trading/member.mjs?v=8';
+const $=id=>document.getElementById(id);
+const target=new URL('/skill-proof/account/',location.origin);
+if(signed()){$("register").hidden=true;$("login").textContent="Use a different passkey";$('resume').href=target.href;$('resume').hidden=false;}
+for(const action of ['register','login'])$(action).onclick=async()=>{
+ $('login').disabled=$('register').disabled=true;$('status').textContent='Preparing your passkey…';
+ try{await authenticate(action);location.replace(target.href);}
+ catch(e){$('status').textContent=e.name==='NotAllowedError'?'No passkey selected. Try again in Safari or Chrome, or create an account on your first visit.':e.name==='Error'?e.message:'Sign-in could not finish. Open in a full browser and check your connection.';}
+ finally{$('login').disabled=$('register').disabled=false;}
+};
+</script></body></html>

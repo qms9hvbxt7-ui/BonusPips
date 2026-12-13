@@ -1,12 +1,30 @@
-import {signed,record,logout} from '../member.mjs?v=7';
+import {signed,record as primary,logout,workspace} from '../member.mjs?v=10';
 import {latest,status,applyMarket} from './market.mjs?v=7';
 const query=new URLSearchParams(location.search),lesson=query.get('lesson')==='1',linked=!lesson;
 const cloud=linked&&!query.has('guest')&&signed();
+const extra=linked&&/^demo[1-9]$/.test(query.get('account'))?query.get('account'):null;
+let selected;
+if(extra&&!cloud){location.replace('/trading/login/');throw Error('Sign in required');}
+async function record(path,init){
+ if(!extra)return primary(path,init);
+ if(init.method==='PUT'){
+  const {token,state}=JSON.parse(init.body);
+  const {revision}=await workspace(extra,{revision:token,data:{...selected,state}});
+  return Response.json({token:revision});
+ }
+ if(init.method)throw Error('Referrals use your main demo.');
+ const {revision,data}=await workspace(extra);
+ if(!data||data.archived)throw Error('Unavailable account');
+ selected=data;
+ $('demo-title').textContent=data.nickname+' · Demo '+extra.slice(-1);
+ $('invite-open').hidden=true;
+ return Response.json({token:revision,state:data.state});
+}
 let quotes={},offline=false,triggerEdited=false,initial=true;
 function session(sym){return lesson?'Lesson':status(sym,quotes[sym]);}
 function allowed(sym){return lesson||session(sym)==='Open'&&state.prices[sym].at(-1)===quotes[sym].mid;}
 function guard(sym){if(!allowed(sym))throw Error(session(sym)==='Open'?'Refreshing the quote. Please retry.':session(sym)+' · Orders paused for '+sym+'.');}
-import {studio} from './chart.mjs?v=7';
+import {studio} from './chart.mjs?v=10';
 import {transfer,checkCurrency,ratioFor,settings,MARKETS,fresh,quote,pnl,exitPrice,metrics,preview as orderPreview,sizeForRisk,place,protection,modify,cancel,candles,performanceStats,close as closePosition,advance,validate} from './engine.mjs?v=7';
 const $=id=>document.getElementById(id),KEY=lesson?'bonuspips.practice.v1':'bp.indicative.guest.v1';
 const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
@@ -163,10 +181,10 @@ function editPosition(p){
  editPreview();$('edit-dialog').showModal();
 }
 function preview(){
- try{guard(symbol);const p=orderPreview(state,inputs());$('planned-loss').textContent=money(p.risk)+' · '+(p.risk/metrics(state).equity*100).toFixed(2)+'%';$('required-margin').textContent=money(p.margin);$('spread-cost').textContent=money(p.spreadCost);$('reward-risk').textContent=p.reward===null?'No target':(p.reward/p.risk).toFixed(2)+' : 1';$('order-error').textContent='';$('review').disabled=false;}
- catch(e){for(const id of ['planned-loss','required-margin','spread-cost','reward-risk'])$(id).textContent='—';$('order-error').textContent=e.message;$('review').disabled=true;}
+ try{guard(symbol);const p=orderPreview(state,inputs());$('planned-loss').textContent=money(p.risk)+' · '+(p.risk/metrics(state).equity*100).toFixed(2)+'%';$('after-fill').textContent=money(metrics(state).freeMargin-p.margin-p.spreadCost);$('required-margin').textContent=money(p.margin);$('spread-cost').textContent=money(p.spreadCost);$('reward-risk').textContent=p.reward===null?'No target':(p.reward/p.risk).toFixed(2)+' : 1';$('order-error').textContent='';$('review').disabled=false;}
+ catch(e){for(const id of ['planned-loss','required-margin','spread-cost','reward-risk','after-fill'])$(id).textContent='—';$('order-error').textContent=e.message;$('review').disabled=true;}
 }
-function setupMarkets(){for(const [s,c] of Object.entries(MARKETS)){const b=document.createElement('button');b.type='button';b.className='market-row';b.dataset.symbol=s;b.innerHTML=`<span><strong>${s}</strong><small>${c.group}</small></span><span><strong data-price></strong><small data-ratio></small></span>`;b.addEventListener('click',()=>{symbol=s;defaults();render();});$('watchlist').append(b);}}
+function setupMarkets(){for(const [s,c] of Object.entries(MARKETS)){const b=document.createElement('button');b.type='button';b.className='market-row';b.dataset.symbol=s;b.innerHTML=`<span><strong>${s}</strong><small data-ratio></small></span><span><strong data-price></strong><small data-ask></small></span>`;b.addEventListener('click',()=>{symbol=s;defaults();render();});$('watchlist').append(b);}}
 const plot=studio($('price-studio'));
 for(const [id,c] of Object.entries(MARKETS))$('cx-symbol').add(new Option(id+' · '+c.name,id));
 $('cx-symbol').onchange=()=>{
@@ -175,7 +193,11 @@ $('cx-symbol').onchange=()=>{
 function chart(){
  $('cx-symbol').value=symbol;
  const spec=MARKETS[symbol];
- plot({market:linked,quote:quotes[symbol],symbol,prices:state.prices[symbol],tick:state.tick,base:spec.base,increment:spec.step,digits:spec.digits});
+ const pos=state.positions.filter(p=>p.symbol===symbol).at(-1);
+ const levels=pos?[{label:pos.side.toUpperCase(),price:pos.entry},{label:'SL',price:pos.sl},...(pos.tp===null?[]:[{label:'TP',price:pos.tp}])]:[];
+ $('level-note').hidden=!pos;
+ $('level-note').textContent=pos?'Position #'+pos.id+' · '+pos.lots.toFixed(2)+' lots · '+levels.map(l=>l.label+' '+price(l.price)).join(' · '):'';
+ plot({levels,market:linked,quote:quotes[symbol],symbol,prices:state.prices[symbol],tick:state.tick,base:spec.base,increment:spec.step,digits:spec.digits});
  if(linked)return;
  const values=state.prices[symbol],c=MARKETS[symbol],lo=Math.min(...values),hi=Math.max(...values),pad=Math.max((hi-lo)*.22,c.step*3),min=lo-pad,max=hi+pad;
  const x=i=>20+i/(values.length-1)*660,y=v=>260-(v-min)/(max-min)*230,path=values.map((v,i)=>(i?'L':'M')+x(i).toFixed(2)+','+y(v).toFixed(2)).join(' ');
@@ -187,11 +209,20 @@ function chart(){
 }
 function colour(el,n){el.classList.toggle('positive',n>1e-6);el.classList.toggle('negative',n<-.000001);}
 function paintSessions(){
+ const c=MARKETS[symbol],forex=c.group==='Forex',pip=c.digits===3?.01:.0001;
+ $('spread-text').textContent='Spread '+(forex?(c.spread/pip).toFixed(1)+' pips':price(c.spread));
+ $('quote-state').textContent=session(symbol).split(' · ')[0];
+ $('quote-state').classList.toggle('available',allowed(symbol));
+ const qt=quotes[symbol];
+ $('quote-clock').textContent=lesson?'Step '+state.tick:qt&&allowed(symbol)?Math.max(0,Math.floor((Date.now()-qt.time)/1000))+'s ago':new Date().toISOString().slice(11,19)+' UTC';
  if(!linked)return;
  for(const row of document.querySelectorAll('.market-row')){
   const id=row.dataset.symbol,t=quotes[id];
-  row.querySelector('[data-price]').textContent=t?price(t.mid,id):'—';
-  row.querySelector('[data-ratio]').textContent=session(id)+' · 1:'+ratioFor(state,id);
+  const show=t&&allowed(id),q=show?quote(state,id):null;
+  row.querySelector('[data-price]').textContent=show?price(q.bid,id):t?price(t.mid,id):'—';
+  row.querySelector('[data-ask]').textContent=show?price(q.ask,id):t?'Last mid':'—';
+  row.querySelector('[data-ratio]').textContent=session(id).split(' · ')[0];
+  row.dataset.open=String(!!show);
  }
  const t=quotes[symbol];$('mid-price').textContent=t?price(t.mid):'—';
  if(!allowed(symbol))for(const id of ['buy-price','sell-price'])$(id).textContent='—';
@@ -212,11 +243,11 @@ function render(){
  for(const [id,key] of [['balance','balance'],['equity','equity'],['unrealised','unrealised'],['free-margin','freeMargin']])$(id).textContent=money(m[key]);
  colour($('unrealised'),m.unrealised);colour($('free-margin'),m.freeMargin<0?m.freeMargin:0);
  $('margin-caption').textContent=m.level===null?'No margin in use':'Margin level '+m.level.toFixed(1)+'% · used '+money(m.margin);
- document.querySelectorAll('.market-row').forEach(el=>{el.querySelector('[data-ratio]').textContent='1:'+ratioFor(state,el.dataset.symbol);el.setAttribute('aria-pressed',el.dataset.symbol===symbol);el.querySelector('[data-price]').textContent=price(quote(state,el.dataset.symbol).mid,el.dataset.symbol);});
+ document.querySelectorAll('.market-row').forEach(el=>{el.querySelector('[data-ratio]').textContent='1:'+ratioFor(state,el.dataset.symbol);el.setAttribute('aria-pressed',el.dataset.symbol===symbol);const q=quote(state,el.dataset.symbol);el.querySelector('[data-price]').textContent=price(q.bid,el.dataset.symbol);el.querySelector('[data-ask]').textContent=price(q.ask,el.dataset.symbol);});
  $('market-title').textContent=symbol;$('market-name').textContent=MARKETS[symbol].name;$('mid-price').textContent=price(q.mid);$('buy-price').textContent=price(q.ask);$('sell-price').textContent=price(q.bid);$('buy').setAttribute('aria-pressed',side==='buy');$('sell').setAttribute('aria-pressed',side==='sell');$('tick-label').textContent='Step '+state.tick;
  $('position-count').textContent=state.positions.length;$('history-count').textContent=state.history.length;$('positions-empty').hidden=state.positions.length>0;$('positions-table').hidden=!state.positions.length;$('close-all').disabled=!state.positions.length;
  $('positions-body').innerHTML=state.positions.map(p=>{const out=exitPrice(state,p),profit=pnl(p,out);return `<tr><td><strong>${p.symbol}</strong><small>${p.side.toUpperCase()} · #${p.id}</small></td><td>${p.lots.toFixed(2)}</td><td>${price(p.entry,p.symbol)}</td><td>${price(out,p.symbol)}</td><td>${price(p.sl,p.symbol)}<small>${p.tp===null?'No target':price(p.tp,p.symbol)}</small></td><td class="${profit>=0?'positive':'negative'}">${money(profit)}</td><td class="trade-actions"><button data-edit="${p.id}" aria-label="Edit position ${p.id} ${p.symbol}">Edit</button> <button data-close-position="${p.id}" aria-label="Close practice position ${p.id} ${p.symbol}">Close</button></td></tr>`;}).join('');
- $('history-body').innerHTML=state.history.slice(0,100).map(p=>`<tr><td><strong>${p.symbol}</strong><small>${p.side.toUpperCase()} · #${p.id}</small></td><td>${p.lots.toFixed(2)}</td><td>${price(p.entry,p.symbol)} → ${price(p.exit,p.symbol)}</td><td>${date(p.closedAt)}<small>Step ${p.closedTick}</small></td><td>${p.reason}</td><td class="${p.profit>=0?'positive':'negative'}">${money(p.profit)}</td></tr>`).join('');
+ $('history-body').innerHTML=state.history.slice(0,100).map(p=>`<tr><td><strong>${p.symbol}</strong><small>${p.side.toUpperCase()} · #${p.id}</small></td><td>${p.lots.toFixed(2)}</td><td>${price(p.entry,p.symbol)} → ${price(p.exit,p.symbol)}</td><td>${date(p.closedAt)}<small>${lesson?'Step '+p.closedTick:'Demo #'+p.id}</small></td><td>${p.reason}</td><td class="${p.profit>=0?'positive':'negative'}">${money(p.profit)}</td></tr>`).join('');
  const wins=state.history.filter(t=>t.profit>0).length;$('history-summary').textContent=state.history.length?`${state.history.length} closed · ${wins} profitable · realised ${money(state.history.reduce((sum,p)=>sum+p.profit,0))} · simulated results only`:'No closed trades yet. Close a position or advance to its stop or target.';renderActivity();chart();preview();renderControls();paintSessions();
 }
 function reviewDialog(title,body,label,action){stop();confirmFocus=document.activeElement;confirmAction=action;$('confirm-title').textContent=title;$('confirm-body').innerHTML=body;$('confirm-action').textContent=label;$('confirm-dialog').showModal();}
@@ -230,7 +261,10 @@ function reviewOrder(event){
    grid([['Market / direction',p.symbol+' · '+p.side.toUpperCase()],['Type',input.kind.toUpperCase()],['Volume',p.lots.toFixed(2)+' lots'],[queued?'Trigger':'Entry quote',price(p.entry)],['Virtual margin',money(p.margin)],['Spread cost',money(p.spreadCost)],['Stop loss',price(p.sl)],['Take profit',p.tp===null?'None':price(p.tp)],['Planned stop loss',money(p.risk)]])+
    '<p class="modal-note">'+notes+' No real trade will be sent.</p>',
    queued?'Queue practice order':'Place practice order',()=>{
-    if(mutate(s=>{guard(input.symbol);place(s,input);})){
+    let fill;
+    if(mutate(s=>{guard(input.symbol);fill=place(s,input);})){
+     $('order-update').hidden=false;
+     $('order-update').textContent='Demo #'+fill.id+' · '+fill.symbol+' '+fill.side.toUpperCase()+' '+fill.lots.toFixed(2)+' lots · '+(queued?'Queued at '+price(fill.trigger):'Filled at '+price(fill.entry))+' · '+new Date().toISOString().slice(11,19)+' UTC';
      activityTab(queued?'pending':'positions');
      notify(queued?'Pending practice order saved.':'Practice position opened.');
     }
@@ -296,6 +330,10 @@ filterMarkets();
 
 for(const id of ['lots','stop-loss','take-profit'])$(id).addEventListener('input',preview);
 for(const s of ['buy','sell'])$(s).addEventListener('click',()=>{side=s;defaults();render();});
+for(const [button,delta] of [['less',-1],['more',1]])$(button).onclick=()=>{
+ const lots=Math.round((Number($('lots').value)||0)*100)+delta;
+ $('lots').value=(Math.max(1,Math.min(10000,lots))/100).toFixed(2);preview();
+};
 $('size-risk').addEventListener('click',()=>{try{$('lots').value=sizeForRisk(state,inputs(),Number($('risk-percent').value)).toFixed(2);preview();notify('Volume calculated within budget and available margin. Review before placing.');}catch(e){notify(e.message,true);}});
 $('order-form').addEventListener('submit',reviewOrder);$('step').addEventListener('click',step);$('play').addEventListener('click',()=>{if(timer)stop();else{timer=setInterval(step,1500);renderControls();}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});window.addEventListener('pagehide',stop);
@@ -472,7 +510,7 @@ $('copy-link').onclick=async()=>{try{await navigator.clipboard.writeText($('my-i
 $('refresh-invite').onclick=()=>invitation('refresh');
 $('claim').onclick=()=>invitation('claim');
 $('redeem').onsubmit=e=>{e.preventDefault();invitation('join');};
-if(cloud){
+if(cloud&&!extra){
  const code=new URLSearchParams(location.search).get('ref');
  if(code&&/^[A-F0-9]{16}$/.test(code)&&!invite.joined){$('invite-code').value=code;showInvite();$('invites').showModal();}
 }
@@ -515,6 +553,11 @@ $('fx-rate').onclick=async()=>{
  }catch{if(id===fetchId)$('fx-status').textContent='Reference unavailable. Enter a practice rate and tap Draw chart.';}
 };
 
+if(linked&&query.get('action')==='settings')$('configure').click();
+if(linked&&['deposit','withdraw'].includes(query.get('action'))){
+ $('wallet-open').click();
+ if(query.get('action')==='withdraw'){$('cash-kind').value='Withdrawal';cashPreview();}
+}
 if(lesson){
  document.querySelector('.notice p').textContent='Offline lesson · Generated prices and separate guest history. Market hours do not apply.';
  document.querySelector('.chart-disclaimer').textContent='Each step advances the synthetic clock by 30 seconds. No orders reach a broker.';

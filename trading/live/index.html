@@ -1,0 +1,22 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>My accounts · BonusPips Trading</title><link rel="icon" href="/trading/monogram.svg"><link rel="stylesheet" href="/trading/accounts/area.css?v=10"></head>
+<body><header><div class="wrap row"><a href="/trading/" class="brand"><img src="/trading/monogram.svg" width="40" height="40" alt="">BonusPips</a>
+<nav><a href="/trading/prototype/">Terminal</a><a href="/trading/desk/">Market desk</a><a href="/trading/#learn">Learn</a><a id="sign" href="/trading/login/">Sign up / Log in</a></nav></div></header>
+<main class="wrap"><section class="row title"><div><div class="tag">BONUSPIPS / TRADING</div><h1>My accounts</h1></div><a href="/trading/accounts/" class="gold">View demo accounts →</a></section>
+<nav class="tabs"><a href="/trading/accounts/" >Demo</a><a href="/trading/live/" aria-current="page">Live · Locked</a></nav>
+<article class="card locked"><div class="tag">LIVE ACCOUNT / UNAVAILABLE</div><h2>Real-money trading is closed.</h2>
+<p>BonusPips offers a practice terminal only. We do not accept applications, identity documents, deposits or withdrawal requests for live accounts. Never send money to activate a BonusPips account.</p>
+<div class="stats"><div>Verification<strong>Disabled</strong></div><div>Funding<strong>Disabled</strong></div><div>Order routing<strong>Disabled</strong></div></div>
+<p id="policy" role="status">No live account is available.</p></article>
+<details class="card"><summary>What would need to change?</summary><p>A regulated provider and appropriate permissions would need to be confirmed first. Identity checks, client money arrangements and order execution would each require separate approval and testing. Practice balances, leverage, referrals and results cannot be converted into cash.</p></details>
+<script type="module">
+import {signed,logout} from '/trading/member.mjs?v=10';
+const link=document.getElementById('sign');
+if(signed()){link.textContent='Log out';link.onclick=e=>{e.preventDefault();logout();};}
+try{
+ const res=await fetch('https://bonuspips-practice.dhamex1.chatgpt.site/api/live',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(8000)});
+ const p=await res.json();
+ if(!res.ok||p.mode!=='unavailable'||!['applications','identityUploads','deposits','withdrawals','trading'].every(k=>p[k]===false))throw Error();
+ document.getElementById('policy').textContent='Service checked · All live functions are disabled.';
+}catch{document.getElementById('policy').textContent='Status check unavailable. Live functions remain locked.';}
+</script></main><footer class="wrap row"><span>BonusPips Trading · Simulation only</span><a href="/privacy/">Privacy</a></footer></body></html>
