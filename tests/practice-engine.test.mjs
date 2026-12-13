@@ -161,12 +161,38 @@ test('simple rising series has expected averages, oscillators, ATR and bands',()
  near(last.upper-last.sma,last.sma-last.lower);
 });
 
-test('public feed compatibility (optional network check)',{skip: !process.env.CI},async()=>{
- for(const path of ['latest?symbols=BTCUSD&symbols=EURUSD&symbols=ETHUSD&symbols=SOLUSD&symbols=XAUUSD&symbols=UKOIL&symbols=USOIL&symbols=NGAS&symbols=NATGAS&symbols=XNGUSD&symbols=NGASUSD&symbols=XPTUSD&symbols=XAGUSD&symbols=GBPUSD&symbols=USDCHF&symbols=USDCAD&symbols=USDJPY&symbols=NZDUSD&symbols=AUDUSD','symbols','BTCUSD/ohlc?interval=1m&limit=5']){
- try{
- const res=await fetch('https://biquote.io/api/'+path,{signal:AbortSignal.timeout(7000),headers:{Origin:'https://bonuspips.co.uk'}});
- const data=await res.json(),a=Array.isArray(data)?data:Object.values(data);
- console.log('FEED',path.slice(0,8),res.status,res.headers.get('access-control-allow-origin'),Object.keys(data).slice(0,12).join(),Object.keys(a[0]||{}).join(),a.map(b=>b.symbol||b.name||b).filter(x=>typeof x==='string'&&/XAU|XAG|XPT|SOL|GAS|OIL|BTC|WTI|BRENT|EURUSD|ETHUSD/i.test(x)).slice(0,40).join(),a[0]?.marketState,a[0]?.timestamp,data.bars?.[0]?.openTime);
- }catch(e){console.log('FEED',path.slice(0,8),e.message.slice(0,100));}
- }
+
+import {status,schedule,readTick,applyMarket,source} from '../trading/prototype/market.mjs';
+import {observedBars} from '../trading/prototype/chart.mjs';
+test('London and New York sessions, breaks, weekends, holidays and DST',()=>{
+ const open=(s,d)=>schedule(s,Date.parse(d+'Z'));
+ assert.equal(open('EURUSD','2026-12-13T22:04'),false);
+ assert.equal(open('EURUSD','2026-12-13T22:05'),true);
+ assert.equal(open('EURUSD','2026-07-12T21:05'),true);
+ assert.equal(open('EURUSD','2026-12-11T21:59'),false);
+ assert.equal(open('EURUSD','2026-12-09T22:02'),false);
+ assert.equal(open('XAUUSD','2026-12-13T22:45'),false);
+ assert.equal(open('WTIUSD','2026-12-13T23:02'),true);
+ assert.equal(open('BRNUSD','2026-12-14T00:02'),true);
+ assert.equal(open('BRNUSD','2026-12-15T00:02'),false);
+ assert.equal(open('ETHUSD','2026-12-12T12:00'),true);
+ assert.equal(open('EURUSD','2026-12-25T10:00'),false);
+ assert.equal(open('XAUUSD','2026-12-24T19:00'),false);
+});
+test('missing, stale and closed prices cannot execute orders',()=>{
+ const now=Date.parse('2026-12-14T13:00Z'),symbol='EURUSD',tick={symbol,marketState:'open',stale:false,quoteAgeSeconds:0,timestamp:new Date(now).toISOString(),mid:1.075};
+ const t=readTick(symbol,tick,now);
+ assert.equal(status(symbol,t,now),'Open');
+ assert.equal(status(symbol,t,now+31000),'Price delayed');
+ assert.equal(readTick(symbol,{...tick,mid:0},now),null);
+ const s=fresh();open(s,buy);
+ for(const v of [null,{...t,closed:true},{...t,ok:false}]){applyMarket(s,{EURUSD:v},now);assert.equal(s.positions.length,1);}
+ applyMarket(s,{EURUSD:t},now);assert.equal(s.positions.length,0);assert.equal(s.history[0].reason,'Stop loss');validate(s);
+ assert.equal(source('NGASUSD'),'XNGUSD');
+});
+test('indicative candles group real samples without synthetic backfill',()=>{
+ const m=Date.parse('2026-12-14T13:00Z');
+ const bars=observedBars([],[{time:m,mid:1},{time:m+10000,mid:1.1},{time:m+65000,mid:1.2}],'1m');
+ assert.equal(bars.length,2);near(bars[0].high,1.1);near(bars[1].close,1.2);
+ assert.equal(observedBars([],[],'1D').length,0);
 });
