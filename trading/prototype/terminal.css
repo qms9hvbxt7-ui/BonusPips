@@ -49,3 +49,37 @@
  .chart-disclaimer{font-size:10px}
  .metrics strong{font-size:clamp(17px,5.8vw,24px);overflow-wrap:anywhere}
 }
+
+.account-links{display:flex;align-items:center;gap:22px;margin:0 0 18px;font-size:14px}
+.account-links .login{margin-left:auto;color:#fff9e8;background:#103c2f;padding:12px 18px;border-radius:5px;text-align:center}
+.terminal .account-links button,.terminal .account-bar strong{font-size:14px}
+.terminal .account-bar small,.terminal #save-status{font-size:12px}
+.terminal .metrics strong{overflow-wrap:anywhere}
+.filter{padding:0 14px 12px}.filter label{font-size:13px;margin-top:0}
+.filter select{font-size:16px}
+.ratio-field{display:flex;align-items:center;gap:10px;white-space:nowrap}
+#watchlist{max-height:490px;overflow:auto}
+.terminal #specs{display:block;margin-bottom:8px}
+.terminal .market-row{gap:3px;padding-inline:10px}
+.terminal .market-row strong{font-size:12px}
+.terminal .ticket-note{font-size:12px}
+#loading{margin:60px auto;padding:16px;max-width:600px;font-size:18px}
+@media(max-width:900px){
+ .filter{display:flex;gap:12px;align-items:center}
+ .filter label{margin:0}
+ .filter select{flex:1}
+ .terminal #watchlist{display:flex;overflow:auto;scroll-snap-type:x proximity}
+ .terminal .market-row{width:auto;flex:0 0 auto;min-width:104px;scroll-snap-align:start;gap:14px}
+ .terminal .market-row>span:last-child{margin-top:5px}
+ .terminal .market-row strong{font-size:14px}
+}
+@media(max-width:540px){
+ .account-links{gap:10px;font-size:13px;justify-content:space-between;flex-wrap:wrap}
+ .account-links .login{padding:13px 10px;margin:0}
+ .terminal .account-links button{font-size:13px;padding:10px}
+ .terminal .account-bar small{font-size:11px}
+ .terminal #save-status{font-size:11px}
+ .terminal .market-row{min-width:98px}
+ .terminal .market-row small{font-size:10px}
+ .terminal .market-row>span:last-child small{display:block}
+}
