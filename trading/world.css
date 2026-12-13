@@ -1,0 +1,28 @@
+.bp-world{position:relative;z-index:2;background:#102f28;color:#f2ecdc;border-block:1px solid #cfbd8a35;font:400 14px/1.4 system-ui,sans-serif}
+.bp-world>div{display:flex;align-items:center;gap:12px;justify-content:flex-end;max-width:1380px;padding:5px clamp(12px,4vw,58px);margin:auto}
+.bp-world label{display:flex;align-items:center;gap:8px;font:inherit;color:inherit;margin:0;white-space:nowrap}
+body .bp-world #bp-language{margin:0;min-height:40px;width:auto;max-width:53vw;border:0;border-bottom:1px solid #baa77b;border-radius:0;font:500 16px/1.4 system-ui,sans-serif;background:#102f28;color:#f9f5e9;padding:4px 24px 4px 6px;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='9'%3E%3Cpath stroke='%23dfcfac' fill='none' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-position:right 5px center;background-repeat:no-repeat;cursor:pointer}
+.bp-world small{font-size:12px;color:#ddd5be;order:-1;margin-inline-end:auto}
+body #bp-direct{position:fixed;bottom:calc(21px + env(safe-area-inset-bottom,0px));right:calc(81px + env(safe-area-inset-right,0px));width:auto;max-width:58vw;display:flex;align-items:center;gap:9px;z-index:75;min-height:48px;padding:10px 17px;margin:0;background:#103c31;color:#fffaf1;border:1px solid #c5b589;border-radius:30px;box-shadow:0 4px 16px #08282029;font:500 16px/1.25 system-ui;cursor:pointer}
+body[data-account] #bp-direct,body:not(:has(.bp-switcher)) #bp-direct{right:18px}
+#bp-direct:before{content:"";display:block;width:17px;height:13px;border:1.5px solid #e4d5ac;border-radius:6px 6px 6px 0}
+#bp-help{box-sizing:border-box;position:fixed;inset:auto 10px max(12px,env(safe-area-inset-bottom)) auto;width:min(460px,calc(100vw - 20px));height:min(690px,88dvh);margin:0;padding:0;overflow:hidden;background:#faf8f2;color:#193c33;border:1px solid #aa9871;border-radius:15px;direction:ltr}
+#bp-help[open]{display:flex;flex-direction:column}#bp-help>div{display:flex;align-items:center;justify-content:space-between;background:#18372f;color:white;padding:10px 16px}
+#bp-help button{color:white;border:1px solid #aaa;background:transparent;border-radius:8px;padding:8px;min-height:42px;font:500 15px system-ui;cursor:pointer}#bp-help iframe{width:100%;flex:1;min-height:0;border:0}
+.terminal .account-links,.terminal .jump{flex-wrap:wrap;row-gap:10px}
+.terminal .world-dialog{overflow-wrap:anywhere;width:min(490px,calc(100vw - 20px));max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+.terminal .world-dialog :is(input,select,button){font-size:16px;max-width:100%;min-height:44px}
+.terminal .world-dialog label{display:block;font:500 15px system-ui;margin:14px 0 7px}
+.terminal .world-dialog :is(p,small,li),.terminal .unit-note{font:400 14px/1.55 system-ui;color:#435c53}
+.terminal .world-dialog button:not(.icon-button){margin:10px 0 5px}
+.terminal .world-dialog .virtual-only,.terminal #cash-preview,.terminal #credits{background:#edf2ec;color:#123c30;padding:12px;border-inline-start:2px solid #ab9666}
+.world-dialog details{padding-block:16px}.world-dialog summary{cursor:pointer}.world-dialog a{text-decoration:underline}
+.terminal .metrics>div,.terminal .tabs,.terminal .account-bar>*,.terminal .ticket{min-width:0;overflow-wrap:anywhere}
+.terminal .tabs{overflow-x:auto}.terminal .tabs button{white-space:nowrap}.terminal .account-links a,.terminal .account-links button,.terminal .heading button{white-space:normal;overflow-wrap:anywhere}
+.terminal .heading{flex-wrap:wrap}.terminal .metrics strong{white-space:normal}
+.terminal .review-grid>*,.terminal .ticket strong,.terminal .review-grid{min-width:0;overflow-wrap:anywhere}
+[dir=rtl] :is(.metrics strong,.quote-summary,.market-row,input[type=number],#unit-rate,#my-invite,.chart-panel svg,.terminal table){direction:ltr;unicode-bidi:isolate}
+html:not([lang^=en]) .hall header nav{flex-wrap:wrap}html:not([lang^=en]) .terminal .topbar{height:auto;min-height:72px;flex-wrap:wrap}html:not([lang^=en]) .terminal .topbar nav{flex-wrap:wrap}
+@media(max-width:720px){.bp-world>div{gap:4px 10px;flex-wrap:wrap;justify-content:space-between}.bp-world small{order:1;width:100%;text-align:center}.terminal .heading h1{overflow-wrap:anywhere}.terminal .account-links{gap:8px}.terminal .account-bar{flex-wrap:wrap}.terminal .account-links>*{flex:1 1 auto;text-align:center}.terminal #ticket{scroll-margin-top:10px}.terminal .account-links .login{margin-inline-start:0}.journal main{padding-bottom:105px}}
+
+.terminal .world-dialog #verify{width:20px;height:20px;min-height:0;vertical-align:middle;accent-color:#103c31}
