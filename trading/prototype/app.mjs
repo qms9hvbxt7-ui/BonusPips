@@ -1,3 +1,4 @@
+import {studio} from './chart.mjs?v=6';
 import {transfer,checkCurrency,ratioFor,settings,MARKETS,fresh,quote,pnl,exitPrice,metrics,preview as orderPreview,sizeForRisk,place,protection,modify,cancel,candles,performanceStats,close as closePosition,advance,validate} from './engine.mjs?v=5';
 const $=id=>document.getElementById(id),KEY='bonuspips.practice.v1';
 const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
@@ -147,7 +148,15 @@ function preview(){
  catch(e){for(const id of ['planned-loss','required-margin','spread-cost','reward-risk'])$(id).textContent='—';$('order-error').textContent=e.message;$('review').disabled=true;}
 }
 function setupMarkets(){for(const [s,c] of Object.entries(MARKETS)){const b=document.createElement('button');b.type='button';b.className='market-row';b.dataset.symbol=s;b.innerHTML=`<span><strong>${s}</strong><small>${c.group}</small></span><span><strong data-price></strong><small data-ratio></small></span>`;b.addEventListener('click',()=>{symbol=s;defaults();render();});$('watchlist').append(b);}}
+const plot=studio($('price-studio'));
+for(const [id,c] of Object.entries(MARKETS))$('cx-symbol').add(new Option(id+' · '+c.name,id));
+$('cx-symbol').onchange=()=>{
+ stop();symbol=$('cx-symbol').value;$('group').value=MARKETS[symbol].group;filterMarkets();defaults();render();
+};
 function chart(){
+ $('cx-symbol').value=symbol;
+ const spec=MARKETS[symbol];
+ plot({symbol,prices:state.prices[symbol],tick:state.tick,base:spec.base,increment:spec.step,digits:spec.digits});
  const values=state.prices[symbol],c=MARKETS[symbol],lo=Math.min(...values),hi=Math.max(...values),pad=Math.max((hi-lo)*.22,c.step*3),min=lo-pad,max=hi+pad;
  const x=i=>20+i/(values.length-1)*660,y=v=>260-(v-min)/(max-min)*230,path=values.map((v,i)=>(i?'L':'M')+x(i).toFixed(2)+','+y(v).toFixed(2)).join(' ');
  let grid='';for(let i=0;i<5;i++){const v=min+(max-min)*i/4,yp=y(v);grid+=`<line x1="20" y1="${yp}" x2="690" y2="${yp}" stroke="#33564c" stroke-dasharray="3 5"/><text x="702" y="${yp+4}" fill="#b5c9bf" font-size="17" font-family="Arial">${price(v)}</text>`;}
@@ -431,3 +440,41 @@ if(cloud){
  const code=new URLSearchParams(location.search).get('ref');
  if(code&&/^[A-F0-9]{16}$/.test(code)&&!invite.joined){$('invite-code').value=code;showInvite();$('invites').showModal();}
 }
+
+const viewFX=studio($('fx-studio'),{expand:false});
+let fetchId=0,fxSource='';
+const fxPair=()=>$('fx-base').value+'/'+$('fx-quote').value;
+function resetFX(){
+ ++fetchId;fxSource='';$('fx-anchor').value='';$('fx-studio').hidden=true;
+ const same=$('fx-base').value===$('fx-quote').value;
+ $('fx-rate').disabled=same;$('fx-plot').disabled=same;
+ $('fx-status').textContent=same?'Choose two different currencies.':fxPair()+' · Select Get reference or enter a rate.';
+}
+$('more-fx').onclick=()=>{
+ stop();const codes=[...new Set(['GBP','USD','EUR','NGN',state.currency.code,...currencies])];
+ for(const id of ['fx-base','fx-quote'])$(id).replaceChildren(...codes.map(v=>new Option(v+' · '+unitName(v),v)));
+ $('fx-quote').value='USD';resetFX();$('fx-explorer').showModal();
+};
+$('fx-base').onchange=resetFX;$('fx-quote').onchange=resetFX;
+$('fx-anchor').oninput=()=>{++fetchId;fxSource='';$('fx-studio').hidden=true;$('fx-status').textContent=fxPair()+' · Custom rate';};
+function plotPair(){
+ const base=Number($('fx-anchor').value),pair=fxPair();
+ if(!Number.isFinite(base)||base<1e-10||base>1e10){$('fx-status').textContent='Enter a positive exchange rate between 0.0000000001 and 10 billion.';return;}
+ $('fx-studio').hidden=false;
+ $('fx-status').textContent=pair+' · '+(fxSource||'Custom rate')+' · Synthetic';
+ const digits=Math.min(14,Math.max(0,5-Math.floor(Math.log10(base))));
+ viewFX({symbol:pair+' @ '+base,prices:[],base,tick:state.tick,increment:base*.0002,digits});
+}
+$('fx-plot').onclick=plotPair;
+$('fx-rate').onclick=async()=>{
+ const id=++fetchId;$('fx-status').textContent='Checking reference rates…';
+ try{
+  const r=await fetch('https://open.er-api.com/v6/latest/USD',{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6500)});
+  if(!r.ok)throw Error();
+  const data=await r.json();if(id!==fetchId)return;
+  const value=data.rates?.[$('fx-quote').value]/data.rates?.[$('fx-base').value];
+  if(data.result!=='success'||data.base_code!=='USD'||!Number.isFinite(value)||value<=0)throw Error();
+  $('fx-anchor').value=+value.toPrecision(10);
+  fxSource='Reference '+new Date(data.time_last_update_unix*1000).toISOString().slice(0,10);plotPair();
+ }catch{if(id===fetchId)$('fx-status').textContent='Reference unavailable. Enter a practice rate and tap Draw chart.';}
+};

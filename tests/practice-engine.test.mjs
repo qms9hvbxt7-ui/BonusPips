@@ -138,3 +138,25 @@ test('trading chat calculates margin, checks referral condition and handles abse
   assert.equal((await bulletin('news')).links.length,1);
  }finally{globalThis.fetch=saved;}
 });
+
+import {frames,series,studies} from '../trading/prototype/chart.mjs';
+test('24 UTC timeframes preserve current quotes and valid OHLC in all 16 markets',()=>{
+ const state=fresh();advance(state);advance(state);assert.equal(Object.keys(frames).length,24);
+ for(const [symbol,c] of Object.entries(MARKETS))for(const f in frames){
+  const prices=state.prices[symbol],bars=series({symbol,prices,tick:state.tick,base:c.base,increment:c.step,digits:c.digits},f);
+  assert.equal(bars.at(-1).close,prices.at(-1));
+  bars.forEach((b,i)=>{
+   assert.ok(b.time<b.end&&b.low>0&&b.low<=Math.min(b.open,b.close)&&b.high>=Math.max(b.open,b.close));
+   if(i){assert.equal(bars[i-1].close,b.open);assert.equal(bars[i-1].end,b.time);}
+  });
+  if(f==='1Y')assert.equal(new Date(bars.at(-1).time).getUTCMonth(),0);
+  if(f==='30s')assert.equal(bars.at(-1).end-bars.at(-1).time,30000);
+ }
+});
+test('simple rising series has expected averages, oscillators, ATR and bands',()=>{
+ const candles=Array.from({length:120},(_,i)=>({open:i,close:i+1,high:i+1,low:i}));
+ const last=studies(candles,20).at(-1);
+ near(last.sma,110.5);near(last.rsi,100);near(last.atr,1);
+ assert.ok(Math.abs(last.ema-110.5)<.001&&Math.abs(last.macd-7)<.01&&Math.abs(last.signal-7)<.01);
+ near(last.upper-last.sma,last.sma-last.lower);
+});
