@@ -1,14 +1,48 @@
 // Offline, synthetic practice model. This module never connects to a broker.
+const fx='Forex',metals='Metals',energy='Commodities',crypto='Crypto';
+function market(group,name,base,spread,digits,step,contract=100000,leverage=30,usdBase=false){
+ return {group,name,base,spread,digits,step,contract,leverage,usdBase};
+}
 export const MARKETS=Object.freeze({
- EURUSD:{name:'Euro / US dollar',base:1.0845,spread:.00012,contract:100000,leverage:30,digits:5,step:.00019},
- GBPUSD:{name:'Pound / US dollar',base:1.2682,spread:.00016,contract:100000,leverage:30,digits:5,step:.00025},
- XAUUSD:{name:'Gold / US dollar',base:2350,spread:.4,contract:100,leverage:20,digits:2,step:.65}
+ EURUSD:market(fx,'Euro / US dollar',1.0845,.00012,5,.00019),
+ GBPUSD:market(fx,'Pound / US dollar',1.2682,.00016,5,.00025),
+ XAUUSD:market(metals,'Gold / US dollar',2350,.4,2,.65,100,20),
+ USDJPY:market(fx,'US dollar / Japanese yen',151.45,.016,3,.035,100000,30,true),
+ USDCHF:market(fx,'US dollar / Swiss franc',.89,.00016,5,.00019,100000,30,true),
+ USDCAD:market(fx,'US dollar / Canadian dollar',1.36,.00018,5,.00025,100000,30,true),
+ AUDUSD:market(fx,'Australian dollar / US dollar',.655,.00014,5,.00015),
+ NZDUSD:market(fx,'NZ dollar / US dollar',.61,.00018,5,.00018),
+ XAGUSD:market(metals,'Silver / US dollar',28.1,.024,3,.022,5000,20),
+ XPTUSD:market(metals,'Platinum / US dollar',980,1.2,2,.9,100,10),
+ WTIUSD:market(energy,'WTI crude oil',75,.04,2,.08,1000,10),
+ BRNUSD:market(energy,'Brent crude oil',80,.04,2,.09,1000,10),
+ NGASUSD:market(energy,'Natural gas',3.15,.006,3,.008,10000,10),
+ BTCUSD:market(crypto,'Bitcoin / US dollar',68000,18,2,84,1,2),
+ ETHUSD:market(crypto,'Ether / US dollar',3200,1.8,2,5,1,2),
+ SOLUSD:market(crypto,'Solana / US dollar',145,.12,2,.34,1,2)
 });
+export function settings(amount,ratio){
+ const starting=Number(amount),leverage=ratio===null||ratio===''?null:Number(ratio);
+ if(!Number.isFinite(starting)||starting<.01||starting>2**46||starting!==+starting.toFixed(2))
+  throw Error('Enter a positive USD balance with up to two decimals, within the precise currency range ($70,368,744,177,664).');
+ if(leverage!==null&&(!Number.isInteger(leverage)||leverage<1||leverage>2000))
+  throw Error('Enter a whole leverage ratio from 1 to 2000.');
+ return {starting,leverage};
+}
+export function ratioFor(s,symbol){return s.leverage??config(symbol).leverage;}
+function marginPerLot(s,symbol,entry){
+ const c=config(symbol);
+ return (c.usdBase?1:entry)*c.contract/ratioFor(s,symbol);
+}
+function perLot(symbol,entry,exit){
+ const c=config(symbol);
+ return (exit-entry)*c.contract/(c.usdBase?exit:1);
+}
 const config=s=>{if(typeof s!=='string'||!Object.hasOwn(MARKETS,s))throw Error('Choose a supported market.');return MARKETS[s];};
 export const LIMIT=2000;
-export function fresh(){return {version:2,orders:[],revision:0,balance:10000,sequence:0,tick:0,seed:18457,prices:Object.fromEntries(Object.entries(MARKETS).map(([s,c])=>[s,Array.from({length:60},(_,i)=>+(c.base+(Math.sin(i*.19)-Math.sin(59*.19))*c.step*3+(Math.cos(i*.51)-Math.cos(59*.51))*c.step).toFixed(c.digits))])),positions:[],history:[]};}
+export function fresh(amount=10000,ratio=null){const opts=settings(amount,ratio);return {version:3,...opts,orders:[],revision:0,balance:opts.starting,sequence:0,tick:0,seed:18457,prices:Object.fromEntries(Object.entries(MARKETS).map(([s,c])=>[s,Array.from({length:60},(_,i)=>+(c.base+(Math.sin(i*.19)-Math.sin(59*.19))*c.step*3+(Math.cos(i*.51)-Math.cos(59*.51))*c.step).toFixed(c.digits))])),positions:[],history:[]};}
 export function quote(s,symbol){const c=config(symbol),mid=s.prices[symbol].at(-1);return {mid,bid:+(mid-c.spread/2).toFixed(c.digits),ask:+(mid+c.spread/2).toFixed(c.digits)};}
-export function pnl(p,exit){return (exit-p.entry)*(p.side==='buy'?1:-1)*p.lots*config(p.symbol).contract;}
+export function pnl(p,exit){return perLot(p.symbol,p.entry,exit)*(p.side==='buy'?1:-1)*p.lots;}
 export function exitPrice(s,p){const q=quote(s,p.symbol);return p.side==='buy'?q.bid:q.ask;}
 export function metrics(s){const unrealised=s.positions.reduce((a,p)=>a+pnl(p,exitPrice(s,p)),0),margin=s.positions.reduce((a,p)=>a+p.margin,0),equity=s.balance+unrealised;return {balance:s.balance,unrealised,margin,equity,freeMargin:equity-margin,level:margin?equity/margin*100:null};}
 function priceLevel(value,symbol){
@@ -85,13 +119,13 @@ export function candles(s,symbol,width){
  return bars;
 }
 export function performanceStats(s){
- let balance=10000,peak=balance,drawdown=0,wins=0;
+ let balance=s.starting,peak=balance,drawdown=0,wins=0;
  for(const trade of [...s.history].reverse()){
   balance+=trade.profit;peak=Math.max(peak,balance);
   drawdown=Math.max(drawdown,(peak-balance)/peak*100);
   if(trade.profit>0)wins++;
  }
- return {drawdown,wins,average:s.history.length?(balance-10000)/s.history.length:null};
+ return {drawdown,wins,average:s.history.length?(balance-s.starting)/s.history.length:null};
 }
 export function preview(s,input){
  const {symbol,side}=input,c=config(symbol),lots=Number(input.lots),sl=Number(input.sl),tp=input.tp===''||input.tp==null?null:Number(input.tp);
@@ -102,26 +136,26 @@ export function preview(s,input){
  if(tp!==null&&(!Number.isFinite(tp)||tp<=0||(side==='buy'?tp<=q.ask:tp>=q.bid)))throw Error(side==='buy'?'Take profit must be above the current ask.':'Take profit must be below the current bid.');
  priceLevel(sl,symbol);if(tp!==null)priceLevel(tp,symbol);
  if(input.kind&&input.kind!=='market'&&s.orders.length>=20)throw Error('You can queue up to 20 pending orders.');
- const m=metrics(s),margin=entry*c.contract*lots/c.leverage,spreadCost=c.spread*c.contract*lots,risk=Math.abs(entry-sl)*c.contract*lots;
+ const m=metrics(s),margin=marginPerLot(s,symbol,entry)*lots,spreadCost=Math.abs(perLot(symbol,entry,side==='buy'?q.bid:q.ask))*lots,risk=Math.abs(perLot(symbol,entry,sl))*lots;
  if(s.positions.length>=20)throw Error('The practice limit is 20 open positions. Close a position first.');
  if(s.positions.length+s.history.length>=LIMIT)throw Error('Export and reset this practice account: the 2,000-trade limit is reached.');
  if(m.equity<=0||margin+spreadCost>m.freeMargin)throw Error('Not enough free virtual margin. Reduce the volume.');
  if(risk>m.equity*.05+1e-7)throw Error('Planned stop loss exceeds the 5% practice limit. Reduce volume or stop distance.');
  const existing=s.positions.reduce((a,p)=>a+Math.max(0,-pnl(p,p.sl)),0);
  if(existing+risk>m.equity*.10+1e-7)throw Error('Combined planned stop losses exceed 10% of virtual equity. Reduce exposure.');
- return {symbol,side,lots,sl,tp,entry,margin,risk,spreadCost,reward:tp===null?null:Math.abs(tp-entry)*c.contract*lots};
+ return {symbol,side,lots,sl,tp,entry,margin,risk,spreadCost,reward:tp===null?null:Math.abs(perLot(symbol,entry,tp))*lots};
 }
 export function sizeForRisk(s,input,percent){
  const c=config(input.symbol),q=entryQuote(s,input),sl=Number(input.sl),entry=input.side==='buy'?q.ask:q.bid;
  if(!Number.isFinite(sl)||sl<=0||(input.side==='buy'?sl>=q.bid:sl<=q.ask))throw Error('Set a valid stop loss before calculating volume.');
  if(!Number.isFinite(percent)||percent<.1||percent>5)throw Error('Risk budget must be 0.1%–5%.');
- const m=metrics(s),affordable=Math.max(0,m.freeMargin)/(entry*c.contract/c.leverage+c.spread*c.contract);
- const lots=Math.floor(Math.min(100,m.equity*percent/100/(Math.abs(entry-sl)*c.contract),affordable)*100)/100;
+ const m=metrics(s),affordable=Math.max(0,m.freeMargin)/(marginPerLot(s,input.symbol,entry)+Math.abs(perLot(input.symbol,entry,input.side==='buy'?q.bid:q.ask)));
+ const lots=Math.floor(Math.min(100,m.equity*percent/100/(Math.abs(perLot(input.symbol,entry,sl))),affordable)*100)/100;
  if(lots<.01)throw Error('The minimum 0.01 lot exceeds this budget or available margin.');return lots;
 }
 export function open(s,input,now=new Date().toISOString()){
  if(input.kind&&input.kind!=='market')throw Error('Queue pending orders first.');
- const p=preview(s,input),position={id:++s.sequence,symbol:p.symbol,side:p.side,lots:p.lots,entry:p.entry,sl:p.sl,tp:p.tp,margin:p.margin,openedAt:now,openedTick:s.tick};s.positions.push(position);return position;
+ const p=preview(s,input),position={entryLeverage:ratioFor(s,p.symbol),id:++s.sequence,symbol:p.symbol,side:p.side,lots:p.lots,entry:p.entry,sl:p.sl,tp:p.tp,margin:p.margin,openedAt:now,openedTick:s.tick};s.positions.push(position);return position;
 }
 export function close(s,id,reason='Manual close',now=new Date().toISOString()){
  const index=s.positions.findIndex(p=>p.id===id);if(index<0)throw Error('This position is already closed.');
@@ -153,14 +187,20 @@ const integer=(x,min=0)=>Number.isSafeInteger(x)&&x>=min;
 const date=x=>typeof x==='string'&&x.length<=40&&Number.isFinite(Date.parse(x));
 export function validate(s){
  const fail=()=>{throw Error('Invalid BonusPips practice backup. Your existing session has been kept.');};
- if(!s||![1,2].includes(s.version)||!integer(s.revision)||!integer(s.sequence)||!integer(s.tick)||!integer(s.seed)||s.seed>4294967295||!finite(s.balance)||!s.prices||!Array.isArray(s.positions)||!Array.isArray(s.history)||s.positions.length>20||s.positions.length+s.history.length>LIMIT)fail();
- const out={version:2,orders:[],revision:s.revision,balance:s.balance,sequence:s.sequence,tick:s.tick,seed:s.seed,prices:{},positions:[],history:[]},ids=new Set();
- for(const [symbol,c] of Object.entries(MARKETS)){const p=s.prices[symbol];if(!Array.isArray(p)||p.length<2||p.length>180||p.some(x=>!finite(x,c.base*.1,c.base*5)))fail();out.prices[symbol]=p.slice();}
+ if(!s||![1,2,3].includes(s.version)||!integer(s.revision)||!integer(s.sequence)||!integer(s.tick)||!integer(s.seed)||s.seed>4294967295||!finite(s.balance,-1e15,1e15)||!s.prices||!Array.isArray(s.positions)||!Array.isArray(s.history)||s.positions.length>20||s.positions.length+s.history.length>LIMIT)fail();
+ const legacy=s.version<3;
+ const opts=legacy?settings(10000,null):settings(s.starting,s.leverage);
+ if(!legacy&&(s.starting!==opts.starting||s.leverage!==opts.leverage))fail();
+ const initial=legacy?fresh().prices:null;
+ const out={version:3,...opts,orders:[],revision:s.revision,balance:s.balance,sequence:s.sequence,tick:s.tick,seed:s.seed,prices:{},positions:[],history:[]},ids=new Set();
+ for(const [symbol,c] of Object.entries(MARKETS)){const p=legacy&&!['EURUSD','GBPUSD','XAUUSD'].includes(symbol)?initial[symbol]:s.prices[symbol];if(!Array.isArray(p)||p.length<2||p.length>180||p.some(x=>!finite(x,c.base*.1,c.base*5)))fail();out.prices[symbol]=p.slice();}
  for(const list of ['positions','history'])for(const p of s[list]){
   if(!p||typeof p.symbol!=='string'||!Object.hasOwn(MARKETS,p.symbol))fail();const c=MARKETS[p.symbol];
   if(!integer(p.id,1)||p.id>s.sequence||ids.has(p.id)||!['buy','sell'].includes(p.side)||!finite(p.lots,.01,100)||Math.abs(p.lots*100-Math.round(p.lots*100))>1e-7||!finite(p.entry,c.base*.1-c.spread,c.base*5+c.spread)||!finite(p.sl,Number.MIN_VALUE)||!(p.tp===null||finite(p.tp,Number.MIN_VALUE))||!finite(p.margin,0)||!date(p.openedAt)||!integer(p.openedTick)||p.openedTick>s.tick)fail();
-  if((list==='positions'&&(p.side==='buy'?p.sl>=exitPrice(out,p):p.sl<=exitPrice(out,p)))||(p.tp!==null&&(p.side==='buy'?p.tp<=p.entry:p.tp>=p.entry))||Math.abs(p.margin-p.entry*p.lots*c.contract/c.leverage)>.00001)fail();
-  ids.add(p.id);const item={id:p.id,symbol:p.symbol,side:p.side,lots:p.lots,entry:p.entry,sl:p.sl,tp:p.tp,margin:p.margin,openedAt:p.openedAt,openedTick:p.openedTick};
+  const entryLeverage=legacy?c.leverage:p.entryLeverage;
+  if(!integer(entryLeverage,1)||entryLeverage>2000||(list==='positions'&&entryLeverage!==ratioFor(out,p.symbol)))fail();
+  if((list==='positions'&&(p.side==='buy'?p.sl>=exitPrice(out,p):p.sl<=exitPrice(out,p)))||(p.tp!==null&&(p.side==='buy'?p.tp<=p.entry:p.tp>=p.entry))||Math.abs(p.margin-marginPerLot({leverage:entryLeverage},p.symbol,p.entry)*p.lots)>.00001)fail();
+  ids.add(p.id);const item={entryLeverage,id:p.id,symbol:p.symbol,side:p.side,lots:p.lots,entry:p.entry,sl:p.sl,tp:p.tp,margin:p.margin,openedAt:p.openedAt,openedTick:p.openedTick};
   if(list==='history'){
    if(!finite(p.exit,c.base*.1-c.spread,c.base*5+c.spread)||!finite(p.profit)||!['Manual close','Stop loss','Take profit','Margin close-out','Close all'].includes(p.reason)||!date(p.closedAt)||!integer(p.closedTick)||p.closedTick<p.openedTick||p.closedTick>s.tick||Math.abs(p.profit-pnl(p,p.exit))>.00001)fail();
    Object.assign(item,{exit:p.exit,profit:p.profit,reason:p.reason,closedAt:p.closedAt,closedTick:p.closedTick});
@@ -182,5 +222,5 @@ export function validate(s){
   const {id,createdTick,symbol,side,kind,trigger,lots,sl,tp}=o;
   out.orders.push({id,createdTick,symbol,side,kind,trigger,lots,sl,tp});
  }
- if(Math.abs(out.balance-(10000+out.history.reduce((a,p)=>a+p.profit,0)))>.001)fail();return out;
+ if(Math.abs(out.balance-([...out.history].reverse().reduce((a,p)=>a+p.profit,out.starting)))>.001)fail();return out;
 }

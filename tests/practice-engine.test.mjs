@@ -66,3 +66,43 @@ test('candles stay anchored to steps, drawdown is measured from realised peaks',
  s.history=[{profit:20},{profit:-150},{profit:100}];const stats=performanceStats(s);
  near(stats.average,-10);near(stats.drawdown,150/10100*100);assert.equal(stats.wins,2);
 });
+
+import {MARKETS,ratioFor} from '../trading/prototype/engine.mjs';
+test('all 16 markets support both directions at 1:2000 and persist their positions',()=>{
+ assert.equal(Object.keys(MARKETS).length,16);
+ for(const [symbol,c] of Object.entries(MARKETS)) for(const side of ['buy','sell']){
+  const s=fresh(123456.78,2000);
+  const sl=+(c.base*(side==='buy'?.995:1.005)).toFixed(c.digits);
+  const p=open(s,{symbol,side,lots:.01,sl,tp:null});
+  near(p.margin,(c.usdBase?1:p.entry)*c.contract*.01/2000);
+  assert.equal(validate(s).positions[0].symbol,symbol);
+  assert.ok(close(s,p.id).profit<0);
+  s.leverage=1;
+  assert.equal(validate(s).history[0].entryLeverage,2000);
+ }
+});
+test('USD as base uses the closing exchange rate for realised profit',()=>{
+ for(const symbol of ['USDJPY','USDCAD','USDCHF']){
+  const s=fresh(50000,100),c=MARKETS[symbol];
+  const p=open(s,{symbol,side:'buy',lots:1,sl:+(c.base*.999).toFixed(c.digits),tp:null});
+  near(p.margin,1000);s.prices[symbol].push(c.base*1.01);
+  const t=close(s,p.id);near(t.profit,(t.exit-p.entry)*100000/t.exit);
+  near(validate(s).balance,50000+t.profit);
+ }
+});
+test('custom balances, leverage bounds and tamper checks',()=>{
+ for(const n of [0,-1,NaN,Infinity,.001,2**47])assert.throws(()=>fresh(n));
+ for(const n of [0,2.5,2001,Infinity,-1])assert.throws(()=>fresh(10000,n));
+ for(const amount of [.01,789.12,9999999999,2**46])near(validate(fresh(amount,1)).balance,amount);
+ const s=fresh(35000,2000);open(s,buy);
+ assert.throws(()=>validate({...s,leverage:100}));
+ assert.throws(()=>validate({...s,starting:50000}));
+ assert.throws(()=>validate({...s,leverage:2001}));
+});
+test('legacy three-market sessions retain positions and get the additional markets',()=>{
+ const s=fresh();open(s,buy);s.version=2;delete s.starting;delete s.leverage;delete s.positions[0].entryLeverage;
+ for(const symbol in s.prices)if(!['EURUSD','GBPUSD','XAUUSD'].includes(symbol))delete s.prices[symbol];
+ const restored=validate(s);
+ assert.equal(restored.starting,10000);assert.equal(restored.positions[0].entryLeverage,30);
+ assert.equal(ratioFor(restored,'XAUUSD'),20);assert.equal(Object.keys(restored.prices).length,16);
+});
