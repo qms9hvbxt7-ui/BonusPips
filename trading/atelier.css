@@ -1,6 +1,6 @@
 :root{
- --forest:#082820;--fern:#164537;--glint:#dfbf82;--parchment:#f8f5ed;--gold-ink:#795423;
- --foil:linear-gradient(115deg,#cfa864,#f6dfad 48%,#dfbf83 84%,#ecd199);
+ --forest:#082820;--fern:#164537;--glint:#d8c49e;--parchment:#f8f5ed;--gold-ink:#795423;
+ --foil:#e0cfad;
  --serif:Georgia,'Times New Roman',serif;
 }
 body.hall,body.terminal{
@@ -15,17 +15,17 @@ body :focus-visible{outline-color:#b58742}
 .hall header nav a:hover,.hall header nav a[aria-current],.terminal .topbar nav a[aria-current],.terminal .topbar nav a:hover{color:var(--glint)}
 .hall .menu,.hall header .outline{background:none;color:#eed6a5;border:1px solid #d6bb805e;border-radius:3px}
 .hall .button{border-radius:4px;font-size:14px;letter-spacing:.01em;font-weight:600}
-.hall .salon{overflow:hidden;position:relative;color:#fbf8ee;background:radial-gradient(ellipse at 77% 45%,#194a3b,transparent 52%),linear-gradient(170deg,#082820 42%,#051c17)}
+.hall .salon{overflow:hidden;position:relative;color:#fbf8ee;background:radial-gradient(ellipse at 77% 45%,#13372d,transparent 52%),linear-gradient(170deg,#082820 42%,#051c17)}
 .hall .composition{display:grid;position:relative;grid-template-columns:48% 52%;align-items:center;min-height:clamp(550px,46vw,690px);padding-block:64px}
 .hall .introduction{position:relative;z-index:1}
-.hall .seal{height:auto;max-width:none;position:absolute;right:-8%;width:65%;pointer-events:none}
+.hall .seal{height:auto;max-width:none;position:absolute;right:-3%;width:60%;pointer-events:none}
 .kicker{font:600 11px/1.6 Arial,sans-serif;color:var(--glint);text-transform:uppercase;letter-spacing:.25em;display:flex;align-items:center;gap:14px}
 .kicker:before{content:'';width:42px;height:1px;background:currentColor}
 .hall h1{font:normal clamp(76px,8.6vw,124px)/.91 var(--serif);letter-spacing:-.063em;margin:28px 0}
-.hall h1 em,.terminal h1 em{font-weight:400;color:#e4c792}
+.hall h1 em,.terminal h1 em{font-weight:400;color:#d8c49e}
 .hall .abstract{max-width:430px;color:#c8d8cf;font:normal 17px/1.75 Arial,sans-serif}
 .doors{display:flex;align-items:center;flex-wrap:wrap;gap:16px 26px;margin-top:34px}
-.hall .gilded,.terminal .primary{color:#102c23;background:var(--foil);border:1px solid #dabb80;box-shadow:inset 0 1px #fff6,0 4px 10px #071e1712}
+.hall .gilded,.terminal .primary{color:#102c23;background:var(--foil);border:1px solid #d8c49e}
 .hall .gilded{min-height:54px;gap:18px;padding:13px 20px}
 .hall .gilded span{font-size:20px;font-weight:400}
 .hall .desk-link{font-size:14px;color:#f4e7ca;line-height:2;border-bottom:1px solid #d2b98288}
@@ -46,7 +46,7 @@ body :focus-visible{outline-color:#b58742}
 .hall .footer-row p,.hall .footer-bottom{color:#d2ded6}
 @media(max-width:900px){
  .hall .composition{padding-block:48px;grid-template-columns:52% 48%}
- .hall .seal{right:-14%}
+ .hall .seal{right:-8%}
  .hall .abstract{font-size:15px}
 }
 @media(max-width:700px){
@@ -68,7 +68,7 @@ body :focus-visible{outline-color:#b58742}
 .terminal .badge{color:#f6dca7;background:none;border:1px solid #dbbd7f70;border-radius:2px}
 .terminal .shell{padding-top:0;--ink:#0b3026;--muted:#55635c}
 .terminal .heading{position:relative;isolation:isolate;padding:34px 0;color:var(--parchment);margin:0}
-.terminal .heading:before{content:'';position:absolute;inset:0 calc(50% - 50vw);z-index:-1;background:linear-gradient(90deg,#082820 15%,#08282055 72%,#082820bf),url(engraving.svg) 79% 47%/640px auto no-repeat,linear-gradient(103deg,#082820,#1e4b3d)}
+.terminal .heading:before{content:'';position:absolute;inset:0 calc(50% - 50vw);z-index:-1;background:linear-gradient(90deg,#082820cc,#082820b8),url(engraving.svg?v=3) 67% center/auto 100% no-repeat,#123d31}
 .terminal{overflow-x:clip}
 .terminal .heading h1{font:normal clamp(42px,4.6vw,64px)/1 var(--serif);letter-spacing:-.05em}
 .terminal .heading .eyebrow{color:var(--glint);font-size:10px;letter-spacing:.2em}
@@ -77,7 +77,7 @@ body :focus-visible{outline-color:#b58742}
 .terminal .notice{background:transparent;border:0;border-bottom:1px solid #dcd6c5;border-radius:0;padding:15px 0;color:#596059;margin-bottom:18px}
 .terminal .notice strong{color:var(--forest)}
 .terminal .notice>span{color:#896429}
-.terminal .avatar{background:var(--forest) url(monogram.svg) center/78% no-repeat;border:1px solid #b49b68}
+.terminal .avatar{background:var(--forest) url(monogram.svg?v=3) center/68% no-repeat;border:1px solid #b49b68}
 .terminal .metrics,.terminal .panel,.terminal dialog:not(#bp-dialog){border-radius:9px;background:#fffef9;box-shadow:0 5px 20px #382a1006}
 .terminal .metrics{border-top:2px solid #b49154}
 .terminal .metrics strong,.terminal .quote-summary strong{font-variant-numeric:tabular-nums;letter-spacing:-.045em;font-weight:500}
@@ -115,7 +115,7 @@ body :focus-visible{outline-color:#b58742}
 .journal #fx-history{background:#103529}
 .journal button:not(.bp-switcher button,#bp-dialog button){background:#164537}
 @media(max-width:760px){
- .terminal .heading:before{background:linear-gradient(90deg,#082820 14%,#082820b5 65%,#08282039),url(engraving.svg) right -150px center/420px auto no-repeat,#082820}
+ .terminal .heading:before{background:linear-gradient(105deg,#082820,#10392e)}
  .terminal .heading{padding:24px 0;display:block}
  .terminal .heading .eyebrow{font-size:8px}
  .terminal .heading h1{font-size:clamp(33px,9vw,43px)}
@@ -137,7 +137,7 @@ body :focus-visible{outline-color:#b58742}
 .hall .section-top .eyebrow{color:var(--gold-ink)}
 .hall .archive-tiles img{background:var(--forest)}
 .hall .page-cta .button:hover{background:var(--fern)}
-.hall .brand img,.terminal .brand img{flex-shrink:0}
+.hall .brand img,.terminal .brand img{flex-shrink:0;width:38px;height:38px}
 @media(min-width:761px) and (max-width:940px){
  .hall .header-row{gap:14px}
  .hall #navigation{gap:14px}
