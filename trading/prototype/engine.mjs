@@ -155,7 +155,7 @@ export function sizeForRisk(s,input,percent){
 }
 export function open(s,input,now=new Date().toISOString()){
  if(input.kind&&input.kind!=='market')throw Error('Queue pending orders first.');
- const p=preview(s,input),position={id:++s.sequence,symbol:p.symbol,side:p.side,lots:p.lots,entry:p.entry,sl:p.sl,tp:p.tp,margin:p.margin,openedAt:now,openedTick:s.tick};s.positions.push(position);return position;
+ const p=preview(s,input),position={entryLeverage:ratioFor(s,p.symbol),id:++s.sequence,symbol:p.symbol,side:p.side,lots:p.lots,entry:p.entry,sl:p.sl,tp:p.tp,margin:p.margin,openedAt:now,openedTick:s.tick};s.positions.push(position);return position;
 }
 export function close(s,id,reason='Manual close',now=new Date().toISOString()){
  const index=s.positions.findIndex(p=>p.id===id);if(index<0)throw Error('This position is already closed.');
@@ -197,8 +197,10 @@ export function validate(s){
  for(const list of ['positions','history'])for(const p of s[list]){
   if(!p||typeof p.symbol!=='string'||!Object.hasOwn(MARKETS,p.symbol))fail();const c=MARKETS[p.symbol];
   if(!integer(p.id,1)||p.id>s.sequence||ids.has(p.id)||!['buy','sell'].includes(p.side)||!finite(p.lots,.01,100)||Math.abs(p.lots*100-Math.round(p.lots*100))>1e-7||!finite(p.entry,c.base*.1-c.spread,c.base*5+c.spread)||!finite(p.sl,Number.MIN_VALUE)||!(p.tp===null||finite(p.tp,Number.MIN_VALUE))||!finite(p.margin,0)||!date(p.openedAt)||!integer(p.openedTick)||p.openedTick>s.tick)fail();
-  if((list==='positions'&&(p.side==='buy'?p.sl>=exitPrice(out,p):p.sl<=exitPrice(out,p)))||(p.tp!==null&&(p.side==='buy'?p.tp<=p.entry:p.tp>=p.entry))||Math.abs(p.margin-marginPerLot(out,p.symbol,p.entry)*p.lots)>.00001)fail();
-  ids.add(p.id);const item={id:p.id,symbol:p.symbol,side:p.side,lots:p.lots,entry:p.entry,sl:p.sl,tp:p.tp,margin:p.margin,openedAt:p.openedAt,openedTick:p.openedTick};
+  const entryLeverage=legacy?c.leverage:p.entryLeverage;
+  if(!integer(entryLeverage,1)||entryLeverage>2000||(list==='positions'&&entryLeverage!==ratioFor(out,p.symbol)))fail();
+  if((list==='positions'&&(p.side==='buy'?p.sl>=exitPrice(out,p):p.sl<=exitPrice(out,p)))||(p.tp!==null&&(p.side==='buy'?p.tp<=p.entry:p.tp>=p.entry))||Math.abs(p.margin-marginPerLot({leverage:entryLeverage},p.symbol,p.entry)*p.lots)>.00001)fail();
+  ids.add(p.id);const item={entryLeverage,id:p.id,symbol:p.symbol,side:p.side,lots:p.lots,entry:p.entry,sl:p.sl,tp:p.tp,margin:p.margin,openedAt:p.openedAt,openedTick:p.openedTick};
   if(list==='history'){
    if(!finite(p.exit,c.base*.1-c.spread,c.base*5+c.spread)||!finite(p.profit)||!['Manual close','Stop loss','Take profit','Margin close-out','Close all'].includes(p.reason)||!date(p.closedAt)||!integer(p.closedTick)||p.closedTick<p.openedTick||p.closedTick>s.tick||Math.abs(p.profit-pnl(p,p.exit))>.00001)fail();
    Object.assign(item,{exit:p.exit,profit:p.profit,reason:p.reason,closedAt:p.closedAt,closedTick:p.closedTick});
