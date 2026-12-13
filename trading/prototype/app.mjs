@@ -34,6 +34,7 @@ const price=(n,s=symbol)=>Number(n).toFixed(MARKETS[s].digits);
 const date=s=>new Date(s).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 let state=fresh(),symbol='EURUSD',side='buy',timer=null,toastTimer=null,storageOK=true,confirmAction=null,confirmFocus=null;
 
+let watch=null,busyWatch=false,lastWatch=0,lastPulse=0;
 let invite,inviteBusy=false,syncToken,writing=false,queued=null,failed=false;
 if(cloud){
  $('main').hidden=true;$('loading').hidden=false;
@@ -46,7 +47,7 @@ if(cloud){
   $('main').hidden=false;
   $('loading').hidden=true;
   const login=document.querySelector('.account-links .login');login.textContent='Log out';login.href='/trading/login/';
-  login.onclick=async e=>{e.preventDefault();if(writing||inviteBusy)return notify('Wait for the current save to finish.');$('main').hidden=true;await logout();};
+  login.onclick=async e=>{e.preventDefault();if(writing||inviteBusy||busyWatch)return notify('Wait for the current save to finish.');$('main').hidden=true;await logout();};
   document.querySelector('.session-tools h2').textContent='Saved practice account';
   document.querySelector('.session-tools p').textContent='Check that your changes are saved before switching devices. Download a backup to keep a separate copy.';
  }catch{
@@ -69,6 +70,7 @@ async function saveCloud(){
    if(!r.ok)throw Error(r.status===409?'Account changed on another device.':'Account sync interrupted.');
    syncToken=(await r.json()).token;
   }
+  if(watch?.enabled){watch.active=!!(state.orders.length||state.positions.length);watch.checked=0;watch.coverage='';monitorView();}
   $('save-status').textContent='Saved to account';
  }catch(err){
   failed=true;stop();$('save-status').textContent='Unsaved changes';
@@ -93,7 +95,68 @@ function persist(){
  catch{storageOK=false;storageWarning('Your browser could not save this session. It will continue in memory. Download a backup before leaving.');}
  $('save-status').textContent=storageOK?'Saved on this device':'Temporary session · export backup';
 }
+$('monitor-panel').hidden=lesson;
+$('monitor-controls').hidden=!cloud;
+$('monitor-login').hidden=cloud;
+if(!cloud)$('monitor-label').textContent='Saved demos only';
+function monitorView(){
+ if(!cloud||!watch)return;
+ $('monitor-label').textContent=watch.enabled?'On':'Off';
+ $('monitor-toggle').textContent=watch.enabled?'Disable checks':'Enable checks';
+ const text=watch.active?'Waiting for completed prices':'No open or pending orders';
+ $('monitor-status').textContent=watch.enabled?
+ [watch.coverage||text,watch.checked?'Last attempt '+date(watch.checked)+' (local time)':''].filter(Boolean).join(' · '):
+ 'Keep this terminal visible to process orders.';
+ $('monitor-events').replaceChildren(...watch.events.map(e=>{
+  const item=document.createElement('li');
+  item.textContent=date(e.at)+' · '+e.symbol+' #'+e.id+' · '+e.action+(e.price==null?'':' at '+price(e.price,e.symbol));
+  return item;
+ }));
+}
+async function monitorCheck(enabled){
+ if(!cloud||busyWatch||failed||writing||inviteBusy)return;
+ const version=syncToken;
+ busyWatch=true;lastWatch=Date.now();
+ $('monitor-toggle').disabled=$('monitor-refresh').disabled=true;
+ $('monitor-status').textContent='Checking saved demo…';
+ try{
+  const r=await primary(null,{method:'monitor',body:JSON.stringify({product:extra||'main',enabled,version})});
+  if(!r.ok)throw Error();
+  const info=await r.json();
+  if(typeof info.enabled!=='boolean'||typeof info.version!=='string'||!Array.isArray(info.events))throw Error();
+  if(info.version!==syncToken){
+   const response=await record('/api/account',{cache:'no-store'});
+   if(!response.ok||version!==syncToken||writing||failed)throw Error();
+   const saved=await response.json();
+   if(saved.token!==info.version)throw Error();
+   const freshState=validate(saved.state);
+   if(enabled===undefined){
+    for(const id of ['confirm-dialog','edit-dialog','settings','wallet'])if($(id).open)$(id).close();
+    state=freshState;invite=saved.invite;
+    render();notify('Saved demo updated. Review account activity before continuing.');
+   }
+   syncToken=saved.token;
+  }
+  watch=info;monitorView();
+ }catch{
+  watch=null;
+  $('monitor-status').textContent='Could not confirm background checks. Check again or reload the account.';
+  $('monitor-label').textContent='Status unknown';
+ }finally{
+  busyWatch=false;
+  $('monitor-toggle').disabled=!watch;
+  $('monitor-refresh').disabled=false;
+ }
+}
+$('monitor-toggle').onclick=()=>{if(watch)monitorCheck(!watch.enabled)};
+$('monitor-refresh').onclick=()=>monitorCheck();
+function pulse(){
+ if(!cloud||Date.now()-lastPulse<60000)return;
+ lastPulse=Date.now();
+ fetch('https://bonuspips-practice.dhamex1.chatgpt.site/api/monitor',{method:'POST',body:'check',credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{});
+}
 function syncBeforeAction(){
+ if(busyWatch){notify('Checking this demo. Try again in a moment.');return false;}
  if(cloud)return !failed&&!inviteBusy;
  if(!storageOK)return true;
  try{const raw=localStorage.getItem(KEY);if(!raw)return true;const other=validate(JSON.parse(raw));
@@ -521,7 +584,7 @@ $('cash-form').oninput=cashPreview;
 $('cash-form').onsubmit=e=>{
  e.preventDefault();let request;try{request=walletAction();}catch{cashPreview();return;}
  const {kind,amount,currency:c,usd,balance}=request,revision=state.revision,verify=!$('verify-box').hidden&&$('verify').checked;
- if(cloud&&(inviteBusy||writing||failed)){$('cash-preview').textContent='Wait for your account to finish saving. If the save failed, reload your session.';return;}
+ if(cloud&&(busyWatch||inviteBusy||writing||failed)){$('cash-preview').textContent='Wait for your account to finish saving. If the save failed, reload your session.';return;}
  $('wallet').close();
  reviewDialog('Review virtual '+(usd?kind.toLowerCase():'currency'),grid([['Display',c.code],['Units per USD',c.rate],...(usd?[['Amount',amount+' '+c.code],['Settlement',dollars(usd)+' USD']]:[]),['Balance',formatMoney(balance,c)]])+'<p class="modal-note">Simulation only. No real money moves.</p>','Confirm simulation',()=>{
   if(state.revision!==revision)return notify('Reopen your wallet to check your updated balance.',true);
@@ -530,7 +593,7 @@ $('cash-form').onsubmit=e=>{
  });
 };
 async function checkWithdrawal(amount,c){
- if(writing||inviteBusy||failed)return notify('Refresh your account before retrying.',true);
+ if(busyWatch||writing||inviteBusy||failed)return notify('Refresh your account before retrying.',true);
  inviteBusy=true;$('save-status').textContent='Verifying withdrawal…';
  try{
   const r=await record('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Practice':'1'},body:JSON.stringify({action:'withdraw',token:syncToken,amount,code:c.code,rate:c.rate}),signal:AbortSignal.timeout(14000)});
@@ -549,7 +612,7 @@ function showInvite(){
  $('claim').hidden=invite.available<1;$('redeem').hidden=invite.joined;
 }
 async function invitation(action){
- if(!cloud||inviteBusy)return;
+ if(!cloud||inviteBusy||busyWatch)return;
  const feedback=$('invite-result');
  if(writing||failed){feedback.textContent=failed?'Reload the saved account first.':'Wait until the account finishes saving.';return;}
  inviteBusy=true;feedback.textContent='Checking account…';
@@ -629,8 +692,10 @@ if(lesson){
   if(document.hidden||fetching||inviteBusy||failed||Date.now()-lastPoll<2500)return;
   fetching=true;lastPoll=Date.now();
   try{
+   if(cloud&&Date.now()-lastWatch>=60000)await monitorCheck();
+   pulse();
    const incoming=await latest();
-   if(document.hidden||inviteBusy||failed||!syncBeforeAction())return;
+   if(document.hidden||busyWatch||inviteBusy||failed||!syncBeforeAction())return;
    const next=structuredClone(state);
    for(const [id,t] of Object.entries(incoming))if(t&&t.time<(quotes[id]?.time||0))incoming[id]=null;
    const {closed,events}=applyMarket(next,incoming,Date.now());
@@ -648,7 +713,7 @@ if(lesson){
  }
  function clock(){if(document.hidden)return;paintSessions();renderControls();preview();}
  setInterval(clock,1000);setInterval(updateFeed,5000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();updateFeed();}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastWatch=lastPoll=0;clock();updateFeed();}});
  window.addEventListener('online',updateFeed);
  updateFeed();
 }

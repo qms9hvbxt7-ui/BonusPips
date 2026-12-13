@@ -198,10 +198,21 @@ const base=process.env.PRACTICE_BASE||'http://127.0.0.1:8765';
  const m=await app.newPage();m.on('pageerror',e=>{errors.push(e.message);console.error('Workspace error',e.message)});
  m.setDefaultTimeout(8000);
  const work=new Map();
+ let monitoring=false;
+ await m.route('https://bonuspips-practice.dhamex1.chatgpt.site/api/monitor',r=>r.fulfill({json:{mode:'demo'},headers:{'Access-Control-Allow-Origin':'*'}}));
  const {fresh}=await import('../trading/prototype/engine.mjs');
  await m.route('https://bonuspips-practice.dhamex1.chatgpt.site/api/member',r=>{
   const {op,payload:p}=r.request().postDataJSON();
   let json={};
+  if(op==='monitor'){
+   const current=work.get(p.product);
+   if(typeof p.enabled==='boolean'){
+    assert.equal(p.version,current.revision);
+    monitoring=p.enabled;
+    current.revision+='1';
+   }
+   json={enabled:monitoring,version:current.revision,events:[],checked:0,active:false};
+  }
   if(op==='GET')json={state:fresh(),invite:{},token:'fixture'};
   if(op==='readWorkspace')json=work.get(p.product)||{revision:null,data:null};
   if(op==='saveWorkspace'){json={revision:'version',data:p.data};work.set(p.product,json);}
@@ -233,6 +244,18 @@ const base=process.env.PRACTICE_BASE||'http://127.0.0.1:8765';
  await m.locator('#archive summary').click();await m.getByRole('button',{name:'Restore',exact:true}).click();
  await m.locator('#cards article').filter({hasText:'Practice two'}).getByText('Trade',{exact:true}).click();
  await m.waitForFunction(()=>document.querySelector('#balance').textContent==='$7,654.00');
+ await m.locator('#monitor-panel summary').click();
+ await m.getByRole('button',{name:'Enable checks'}).click();
+ await m.getByRole('button',{name:'Disable checks'}).waitFor();
+ assert.equal(monitoring,true);
+ assert.equal(await m.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await m.reload();
+ await m.waitForFunction(()=>document.querySelector('#monitor-label').textContent==='On');
+ if(!await m.locator('#monitor-panel').evaluate(el=>el.open))await m.locator('#monitor-panel summary').click();
+ await m.locator('#monitor-refresh').click();
+ await m.getByRole('button',{name:'Disable checks'}).click();
+ await m.waitForFunction(()=>document.querySelector('#monitor-label').textContent==='Off');
+ assert.equal(monitoring,false);
  await m.goto(base+'/trading/live/');assert.equal(await m.locator('input,form').count(),0);
  await m.goto(base+'/tasky/');assert.ok(await m.locator('main a[href="/skill-proof/login/"]').count()>0);
  await m.goto(base+'/skill-proof/account/');await m.locator('#logout').click();

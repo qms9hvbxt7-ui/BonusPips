@@ -61,3 +61,14 @@
 .terminal [data-cx=preset-result]{font-size:12px;color:#edcf9c}
 @container (max-width:520px){.terminal .cx-switch #cx-symbol{flex:1 1 100%}}
 @media(max-height:540px) and (orientation:landscape){.terminal .theatre .cxbar [data-cx=expand]{position:sticky;left:0;z-index:2}}
+
+.terminal #monitor-panel{margin:8px 0 14px;padding:0 15px;color:#d5dcd6;border:1px solid #b99d653f;background:#10221f;border-radius:10px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#monitor-panel summary{padding:12px 0;color:#eee5d1;cursor:pointer;font-weight:600}
+#monitor-panel summary span{color:#e3c48c;margin-left:10px;font-weight:400}
+#monitor-panel p{margin:2px 0 12px;max-width:80ch}
+#monitor-panel a,#monitor-panel #monitor-status{color:#edcf97}
+#monitor-panel .monitor-fine{font-size:13px;color:#b2c1bd}
+#monitor-panel button{min-height:44px;margin:0 4px 10px 0;color:#f7e1b9;border:1px solid #b99d6566}
+#monitor-events{padding-left:21px;max-height:180px;overflow:auto;font-variant-numeric:tabular-nums}
+#monitor-events li{padding:5px 0;border-top:1px solid #b99d652a}
+#monitor-panel [hidden],#monitor-panel[hidden]{display:none!important}
