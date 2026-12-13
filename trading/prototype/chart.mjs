@@ -85,17 +85,26 @@ const toolNames={pan:'Pan / inspect',trend:'Trend line',horizontal:'Horizontal l
 const options=entries=>Object.entries(entries).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('');
 const units={'30s':'30 seconds','1m':'1 minute','1h':'1 hour','1D':'1 day','1W':'1 week','1M':'1 month','1Y':'1 year'};
 const label=f=>units[f]||f.slice(0,-1)+' '+({m:'minutes',h:'hours',D:'days',W:'weeks',M:'months'}[f.at(-1)]);
+// Use a comparable public symbol. Never send account data or order parameters.
+export function externalChart(symbol,frame){
+ const special={WTIUSD:'WTICOUSD',BRNUSD:'BCOUSD',NGASUSD:'NATGASUSD'};
+ if(!/^[A-Z]{6,7}$/.test(symbol)||!Object.hasOwn(frames,frame))throw Error('Unsupported market');
+ const source=['BTCUSD','ETHUSD','SOLUSD'].includes(symbol)?'COINBASE':'OANDA';
+ const period=frame==='30s'?'30S':frame==='1Y'?'12M':/[mh]$/.test(frame)?String(frames[frame]/60000):frame;
+ return 'https://www.tradingview.com/chart/?'+new URLSearchParams({symbol:source+':'+(special[symbol]||symbol),interval:period});
+}
 export function studio(host,{expand=true}={}){
  host.classList.add('bpchart');
  host.innerHTML=`<div class="cxbar">
  <select aria-label="Timeframe" data-cx="frame">${Object.keys(frames).map(f=>'<option value="'+f+'">'+label(f)+'</option>').join('')}</select>
  <select data-cx="style" aria-label="Chart type"><option>Candles</option><option>Line</option><option>OHLC bars</option><option>Area</option></select>
  <button data-cx="indicators" aria-expanded="false">ƒ Indicators</button>
- ${expand?'<button data-cx="expand" aria-pressed="false">Expand</button>':''}</div>
+ ${expand?'<button data-cx="expand" aria-pressed="false">⛶ Full screen</button><a data-cx="tv" target="_blank" rel="noopener noreferrer">TradingView ↗</a>':''}</div>
  <div data-cx="studies" class="cxstudy" hidden>
  <label>Period <select data-cx="period">${[5,9,14,20,26,50,100,200].map(n=>'<option>'+n+'</option>').join('')}</select></label>
  <label><input type="checkbox" value="ema"> EMA</label><label><input type="checkbox" value="sma"> SMA</label><label><input type="checkbox" value="bands"> Bollinger ±2σ</label>
- <label>Lower panel <select data-cx="osc"><option value="">None</option><option value="rsi">RSI 14</option><option value="macd">MACD 12,26,9</option><option value="atr">ATR 14</option></select></label></div>
+ <label>Lower panel <select data-cx="osc"><option value="">None</option><option value="rsi">RSI 14</option><option value="macd">MACD 12,26,9</option><option value="atr">ATR 14</option></select></label>
+ ${expand?'<button data-cx="save-preset">Save layout</button><button data-cx="load-preset">Load layout</button><span role="status" data-cx="preset-result"></span>':''}</div>
  <div class="cxbar"><select data-cx="tool" aria-label="Drawing tool">${options(toolNames)}</select>
  <button data-cx="undo" disabled>Undo</button><button data-cx="out" aria-label="Zoom out">−</button><button data-cx="in" aria-label="Zoom in">+</button><button data-cx="reset">Latest</button></div>
  <div data-cx="details" class="cxdetails"></div>
@@ -108,6 +117,7 @@ export function studio(host,{expand=true}={}){
  let feedKey='',candles=[],samples=[],fetched=0,requestId=0,requesting=false;
  function refresh(){
   if(!config)return;
+  if(expand)el('tv').href=externalChart(config.symbol,frame());
   const next=config.symbol+'-'+frame();
   if(key!==next){offset=0;cursor=anchor=null;shapes=store.get(next)||[];store.set(next,shapes);key=next;}
   if(config.market){
@@ -127,7 +137,7 @@ export function studio(host,{expand=true}={}){
   draw();
  }
  function guide(){
-  el('hint').textContent=tool()==='pan'?'Drag to pan · Tap to inspect · + / − to zoom':(['horizontal','vertical'].includes(tool())?'Tap a level.':anchor?'Tap the end point.':'Tap a starting point, then an end point.')+' Drawings stay on this symbol and timeframe until reload.';
+  el('hint').textContent=tool()==='pan'?'Drag to pan · Tap to inspect · + / − to zoom':(['horizontal','vertical'].includes(tool())?'Tap a level.':anchor?'Tap the end point.':'Tap a starting point, then an end point.')+' Use Indicators to save the current layout locally.';
   el('undo').disabled=!shapes.length&&!anchor;
  }
  function draw(){
@@ -148,6 +158,8 @@ export function studio(host,{expand=true}={}){
   const right=Math.max(65,ctx.measureText(fmt(end.close)).width+12);
   const width=Math.max(32,W-right),top=12,bottom=H-27-(osc?Math.round(H*.27):0),dx=width/Math.max(10,visible);
   const values=part.flatMap(b=>[b.low,b.high,...lines.map(k=>b[k]).filter(v=>v!=null)]);
+  const linesForTrade=offset?[]:config.levels||[];
+  for(const level of linesForTrade)values.push(level.price);
   const min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.09,10**-config.digits*2);
   const x=i=>(i-start+.5)*dx,y=v=>bottom-(v-min+pad)/(max-min+2*pad)*(bottom-top);
   layout={width,top,bottom,dx,start,visible,x,y,get:(px,py)=>({i:clamp(Math.floor(px/dx)+start,start,start+visible-1),v:min-pad+(bottom-clamp(py,top,bottom))/(bottom-top)*(max-min+2*pad)})};
@@ -181,6 +193,19 @@ export function studio(host,{expand=true}={}){
   });
   lines.forEach(k=>path(k,y,palette[k]));
   const badge=(v,c)=>{const h=clamp(y(v),11,bottom-5);line(0,h,width,h,c,1,[3,4]);shade(width,h-9,right,18,c);text(fmt(v),W-4,h,'#08261e','right');};
+  if(!offset){
+   const drawn=[];
+   for(const level of linesForTrade){
+    const at=y(level.price),c=level.label==='SL'?down:level.label==='TP'?up:gold;
+    line(0,at,width,at,c,1,[6,5]);
+    const caption=level.label+' '+fmt(level.price),w=ctx.measureText(caption).width+10;
+    let yy=clamp(at,top+8,bottom-9);
+    while(drawn.some(v=>Math.abs(v-yy)<18))yy+=18;
+    if(yy>bottom-8){yy=bottom-8;while(drawn.some(v=>Math.abs(v-yy)<18))yy-=18;}
+    drawn.push(yy);
+    shade(0,yy-8,w,16,'#08261e');text(caption,5,yy,c);
+   }
+  }
   if(!offset)badge(end.close,end.close>=end.open?up:down);
   const focus=cursor?bars[cursor.i]||end:end;
   if(osc){
@@ -272,13 +297,44 @@ export function studio(host,{expand=true}={}){
  el('in').onclick=()=>zoom(.76);el('out').onclick=()=>zoom(1.35);
  el('reset').onclick=()=>{offset=count=0;anchor=cursor=null;el('tool').value='pan';draw();};
  if(expand){
+  const storageKey=()=>'bp.chart.'+(config.market?'market.':'lesson.')+config.symbol;
+  const selects=['frame','style','period','osc'];
+  el('save-preset').onclick=()=>{
+   try{
+    const values=selects.map(k=>el(k).value);
+    const studies=[...host.querySelectorAll('input:checked')].map(i=>i.value);
+    localStorage.setItem(storageKey(),JSON.stringify({values,studies,shapes}));
+    el('preset-result').textContent='Saved '+config.symbol+' '+frame()+' layout and drawings in this browser.';
+   }catch{el('preset-result').textContent='Browser storage unavailable.';}
+  };
+  el('load-preset').onclick=()=>{
+   try{
+    const data=JSON.parse(localStorage.getItem(storageKey()));
+    if(!data){el('preset-result').textContent='No saved layout for '+config.symbol+'.';return;}
+    if(!selects.every((k,i)=>[...el(k).options].some(o=>o.value===data.values[i]))||
+      !Array.isArray(data.studies)||!Array.isArray(data.shapes)||data.shapes.length>200||
+      !data.shapes.every(s=>[s.a,s.b].every(point=>Number.isFinite(point?.v)&&Number.isFinite(point?.time))))throw Error();
+    selects.forEach((k,i)=>el(k).value=data.values[i]);
+    for(const item of host.querySelectorAll('input[type=checkbox]'))item.checked=data.studies.includes(item.value);
+    store.set(config.symbol+'-'+frame(),data.shapes);key='';count=0;refresh();
+    el('preset-result').textContent='Restored '+config.symbol+' '+frame()+'.';
+   }catch{el('preset-result').textContent='Could not restore this layout.';}
+  };
   const section=host.closest('#charts'),dialog=document.createElement('dialog'),slot=document.createComment('inline chart');
-  dialog.className='cx-full';document.body.append(dialog);
+  dialog.className='cx-full theatre';dialog.setAttribute('aria-label','Full screen chart');document.body.append(dialog);
+  let native=false;
+  document.addEventListener('fullscreenchange',()=>{
+   if(native&&!document.fullscreenElement&&dialog.open)dialog.close();
+   native=dialog.open&&document.fullscreenElement===document.documentElement;
+  });
   el('expand').onclick=()=>{
    if(dialog.open){dialog.close();return;}
-   section.before(slot);dialog.append(section);dialog.showModal();el('expand').textContent='Shrink';el('expand').setAttribute('aria-pressed','true');el('expand').focus();
+   section.before(slot);dialog.append(section);dialog.showModal();el('expand').textContent='Exit full screen';el('expand').setAttribute('aria-pressed','true');el('expand').focus({preventScroll:true});
+   if(document.fullscreenEnabled&&!document.fullscreenElement&&document.documentElement.requestFullscreen){
+    try{document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{});}catch{}
+   }
   };
-  dialog.onclose=()=>{slot.replaceWith(section);el('expand').textContent='Expand';el('expand').setAttribute('aria-pressed','false');el('expand').focus({preventScroll:true});};
+  dialog.onclose=()=>{if(native&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});native=false;slot.replaceWith(section);el('expand').textContent='⛶ Full screen';el('expand').setAttribute('aria-pressed','false');el('expand').focus({preventScroll:true});};
  }
  new ResizeObserver(()=>{if(lastWidth!==canvas.clientWidth){lastWidth=canvas.clientWidth;count=0;}draw();}).observe(canvas);
  return data=>{

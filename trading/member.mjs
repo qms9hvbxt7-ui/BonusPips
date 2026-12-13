@@ -9,9 +9,9 @@ export async function record(_,init={}){
  if(res.status===401)sessionStorage.removeItem(key);
  return res;
 }
-export async function logout(){
+export async function logout(back="/trading/login/"){
  const session=sessionStorage.getItem(key);
- sessionStorage.removeItem(key);try{await call('logout',{session});}finally{location.replace('/trading/login/');}
+ sessionStorage.removeItem(key);try{await call('logout',{session});}finally{location.replace(back);}
 }
 const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
 const encode=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -35,4 +35,22 @@ export async function authenticate(op){
  if(!result.ok)throw Error('Verification failed. Try again using your BonusPips passkey.');
  const {session}=await result.json();if(!session)throw Error('Missing session. Retry sign-in.');
  sessionStorage.setItem(key,session);
+}
+
+export async function workspace(product,change){
+ const session=sessionStorage.getItem(key);
+ if(!session)throw Error('Sign in to continue.');
+ const res=await call(change?'saveWorkspace':'readWorkspace',{session,payload:{product,...change}});
+ if(res.status===401){sessionStorage.removeItem(key);throw Error('Your session expired. Sign in again.');}
+ if(res.status===409)throw Error('A newer copy exists. Export your work before reloading to see the latest version.');
+ if(res.status===413)throw Error('Account storage limit reached. Export a backup and reduce the workspace to 1.5 MB.');
+ if(!res.ok)throw Error('Account service unavailable. Try again.');
+ return res.json();
+}
+
+export async function demoList(){
+ const r=await call('demoList',{session:sessionStorage.getItem(key)});
+ if(r.status===401)sessionStorage.removeItem(key);
+ if(!r.ok)throw Error('Could not load demos. Sign in again.');
+ return (await r.json()).demos;
 }
