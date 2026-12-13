@@ -1,18 +1,20 @@
-import {ratioFor,settings,MARKETS,fresh,quote,pnl,exitPrice,metrics,preview as orderPreview,sizeForRisk,place,protection,modify,cancel,candles,performanceStats,close as closePosition,advance,validate} from './engine.mjs?v=4';
+import {transfer,checkCurrency,ratioFor,settings,MARKETS,fresh,quote,pnl,exitPrice,metrics,preview as orderPreview,sizeForRisk,place,protection,modify,cancel,candles,performanceStats,close as closePosition,advance,validate} from './engine.mjs?v=5';
 const $=id=>document.getElementById(id),KEY='bonuspips.practice.v1';
-const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
+const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n);
+const formatMoney=(n,c)=>c.code==='USD'?dollars(n):new Intl.NumberFormat('en-US',{style:'currency',currency:c.code,currencyDisplay:'code',minimumFractionDigits:2,maximumFractionDigits:4}).format(n*c.rate);
+const money=n=>formatMoney(n,state.currency);
 const price=(n,s=symbol)=>Number(n).toFixed(MARKETS[s].digits);
 const date=s=>new Date(s).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 let state=fresh(),symbol='EURUSD',side='buy',timer=null,toastTimer=null,storageOK=true,confirmAction=null,confirmFocus=null;
 const cloud=document.body.hasAttribute('data-account');
-let syncToken,writing=false,queued=null,failed=false;
+let invite,inviteBusy=false,syncToken,writing=false,queued=null,failed=false;
 if(cloud){
  try{
   const response=await fetch('/api/account',{cache:'no-store'});
   if(response.status===401){location.replace('/');throw Error();}
   if(!response.ok)throw Error();
   const saved=await response.json();
-  state=validate(saved.state);syncToken=saved.token;
+  state=validate(saved.state);syncToken=saved.token;invite=saved.invite;
   $('main').hidden=false;
   $('loading').hidden=true;
  }catch{
@@ -21,7 +23,7 @@ if(cloud){
  }
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
  window.addEventListener('pagehide',()=>{$('main').hidden=true;});
- window.addEventListener('beforeunload',e=>{if(writing||failed){e.preventDefault();e.returnValue=true;}});
+ window.addEventListener('beforeunload',e=>{if(inviteBusy||writing||failed){e.preventDefault();e.returnValue=true;}});
 }
 async function saveCloud(){
  queued=JSON.stringify(state);
@@ -54,7 +56,7 @@ function persist(){
  $('save-status').textContent=storageOK?'Saved on this device':'Temporary session · export backup';
 }
 function syncBeforeAction(){
- if(cloud)return !failed;
+ if(cloud)return !failed&&!inviteBusy;
  if(!storageOK)return true;
  try{const raw=localStorage.getItem(KEY);if(!raw)return true;const other=validate(JSON.parse(raw));
   if(other.revision!==state.revision){state=other;stop();render();notify('Another tab updated this account. Review the latest values and try again.',true);return false;}
@@ -157,6 +159,9 @@ function chart(){
 function colour(el,n){el.classList.toggle('positive',n>1e-6);el.classList.toggle('negative',n<-.000001);}
 function render(){
  const m=metrics(state),q=quote(state,symbol);
+ for(const el of document.querySelectorAll('[data-unit]'))el.textContent=state.currency.code;
+ $('unit-note').hidden=state.currency.code==='USD';
+ $('unit-note').textContent='Display rate · 1 USD = '+state.currency.rate+' '+state.currency.code+' · Settles in USD';
  $('starting').textContent=money(state.starting)+' start · '+(state.leverage?'1:'+state.leverage:'Market defaults');
  const detail=MARKETS[symbol].contract.toLocaleString('en-US')+' units per lot · '+price(MARKETS[symbol].spread)+' spread · 1:'+ratioFor(state,symbol);
  $('specs').textContent=detail+'.';$('contract-info').textContent=detail;
@@ -168,7 +173,7 @@ function render(){
  $('position-count').textContent=state.positions.length;$('history-count').textContent=state.history.length;$('positions-empty').hidden=state.positions.length>0;$('positions-table').hidden=!state.positions.length;$('close-all').disabled=!state.positions.length;
  $('positions-body').innerHTML=state.positions.map(p=>{const out=exitPrice(state,p),profit=pnl(p,out);return `<tr><td><strong>${p.symbol}</strong><small>${p.side.toUpperCase()} · #${p.id}</small></td><td>${p.lots.toFixed(2)}</td><td>${price(p.entry,p.symbol)}</td><td>${price(out,p.symbol)}</td><td>${price(p.sl,p.symbol)}<small>${p.tp===null?'No target':price(p.tp,p.symbol)}</small></td><td class="${profit>=0?'positive':'negative'}">${money(profit)}</td><td class="trade-actions"><button data-edit="${p.id}" aria-label="Edit position ${p.id} ${p.symbol}">Edit</button> <button data-close-position="${p.id}" aria-label="Close practice position ${p.id} ${p.symbol}">Close</button></td></tr>`;}).join('');
  $('history-body').innerHTML=state.history.slice(0,100).map(p=>`<tr><td><strong>${p.symbol}</strong><small>${p.side.toUpperCase()} · #${p.id}</small></td><td>${p.lots.toFixed(2)}</td><td>${price(p.entry,p.symbol)} → ${price(p.exit,p.symbol)}</td><td>${date(p.closedAt)}<small>Step ${p.closedTick}</small></td><td>${p.reason}</td><td class="${p.profit>=0?'positive':'negative'}">${money(p.profit)}</td></tr>`).join('');
- const wins=state.history.filter(t=>t.profit>0).length;$('history-summary').textContent=state.history.length?`${state.history.length} closed · ${wins} profitable · realised ${money(state.balance-state.starting)} · simulated results only`:'No closed trades yet. Close a position or advance to its stop or target.';renderActivity();chart();preview();renderControls();
+ const wins=state.history.filter(t=>t.profit>0).length;$('history-summary').textContent=state.history.length?`${state.history.length} closed · ${wins} profitable · realised ${money(state.history.reduce((sum,p)=>sum+p.profit,0))} · simulated results only`:'No closed trades yet. Close a position or advance to its stop or target.';renderActivity();chart();preview();renderControls();
 }
 function reviewDialog(title,body,label,action){stop();confirmFocus=document.activeElement;confirmAction=action;$('confirm-title').textContent=title;$('confirm-body').innerHTML=body;$('confirm-action').textContent=label;$('confirm-dialog').showModal();}
 function grid(items){return '<div class="review-grid">'+items.map(([label,value])=>`<div><small>${label}</small><strong>${value}</strong></div>`).join('')+'</div>';}
@@ -216,7 +221,7 @@ function settingsPreview(){
   const opts=settings($('funds').value,$('ratio').value),r=ratioFor(opts,symbol);
   if(opts.starting===state.starting&&opts.leverage!==state.leverage&&(state.orders.length||state.positions.length))
    throw Error('Close positions and cancel pending orders first.');
-  $('margin-example').textContent='At 1:'+r+', $10,000 of '+symbol+' exposure needs about '+money(10000/r)+' margin. A 1% move against you still costs about $100 before costs.';
+  $('margin-example').textContent='At 1:'+r+', $10,000 of '+symbol+' exposure needs about '+dollars(10000/r)+' margin. A 1% move against you still costs about $100 before costs.';
   $('apply-settings').disabled=false;$('setting-error').textContent='';
   return opts;
  }catch(err){$('setting-error').textContent=err.message;$('apply-settings').disabled=true;$('margin-example').textContent='';}
@@ -230,10 +235,10 @@ $('settings-form').onsubmit=event=>{
  event.preventDefault();const opts=settingsPreview();if(!opts)return;
  const restart=opts.starting!==state.starting;
  $('settings').close();
- reviewDialog(restart?'Start a new simulation?':'Apply leverage?',grid([['Starting balance',money(opts.starting)],['Leverage',opts.leverage?'1:'+opts.leverage:'Market defaults']])+
- '<p class="modal-note">'+(restart?'This clears open positions, pending orders and history for this session. Save a backup first to keep them.':'Closed trades will stay in your history.')+'</p>',restart?'Start fresh':'Save settings',()=>{
+ reviewDialog(restart?'Start a new simulation?':'Apply leverage?',grid([['Starting balance',dollars(opts.starting)],['Leverage',opts.leverage?'1:'+opts.leverage:'Market defaults']])+
+ '<p class="modal-note">'+(restart?'This clears open positions, pending orders, wallet activity and history for this session. Save a backup first to keep them.':'Closed trades will stay in your history.')+'</p>',restart?'Start fresh':'Save settings',()=>{
   if(mutate(s=>{
-   if(restart)Object.assign(s,fresh(opts.starting,opts.leverage));
+   if(restart)Object.assign(s,fresh(opts.starting,opts.leverage),{currency:s.currency});
    else s.leverage=opts.leverage;
   })){
    if(restart){defaults();render();activityTab('positions');$('order-update').hidden=true;}
@@ -306,13 +311,123 @@ $('restore').addEventListener('click',()=>{stop();$('restore-file').click();});
 $('restore-file').addEventListener('change',async()=>{
  const file=$('restore-file').files[0];$('restore-file').value='';if(!file)return;
  try{if(file.size>2000000)throw Error('Choose a BonusPips JSON backup smaller than 2 MB.');const imported=validate(JSON.parse(await file.text()));if(!syncBeforeAction())return;
-  reviewDialog('Restore practice account?',`<p class="modal-note">Replace the current practice account with the backup: <strong>${money(imported.balance)}</strong> balance, ${imported.orders.length} pending orders, ${imported.positions.length} open positions and ${imported.history.length} closed trades. Save the current account first if you want to keep it.</p>`,'Restore backup',()=>{if(!syncBeforeAction())return;const revision=state.revision+1;state=imported;state.revision=revision;storageOK=true;$('order-update').hidden=true;persist();defaults();render();activityTab('positions');notify('Practice backup restored. Simulation remains paused.');});
+  reviewDialog('Restore practice account?',`<p class="modal-note">Replace the current practice account with the backup: <strong>${dollars(imported.balance)+' USD'}</strong> balance, ${imported.orders.length} pending orders, ${imported.positions.length} open positions and ${imported.history.length} closed trades. Save the current account first if you want to keep it.</p>`,'Restore backup',()=>{if(!syncBeforeAction())return;const revision=state.revision+1;state=imported;state.revision=revision;storageOK=true;$('order-update').hidden=true;persist();defaults();render();activityTab('positions');notify('Practice backup restored. Simulation remains paused.');});
  }catch(e){notify(e instanceof SyntaxError?'Invalid JSON backup. Your current session has been kept.':e.message,true);}
 });
-$('reset').addEventListener('click',()=>reviewDialog('Start a fresh practice account?','<p class="modal-note">Clear this prototype’s pending orders, positions and history and restart with your selected virtual balance. Save a backup first to keep the session. Your market desk journal and other BonusPips tools are unaffected.</p>','Reset practice account',()=>{if(!syncBeforeAction())return;const revision=state.revision+1;state=fresh(state.starting,state.leverage);state.revision=revision;storageOK=true;$('order-update').hidden=true;persist();defaults();render();activityTab('positions');notify('New practice account ready.');}));
+$('reset').addEventListener('click',()=>reviewDialog('Start a fresh practice account?','<p class="modal-note">Clear this prototype’s pending orders, positions, wallet activity and history and restart with your selected virtual balance. Save a backup first to keep the session. Your market desk journal and other BonusPips tools are unaffected.</p>','Reset practice account',()=>{if(!syncBeforeAction())return;const revision=state.revision+1;state={...fresh(state.starting,state.leverage),currency:state.currency};state.revision=revision;storageOK=true;$('order-update').hidden=true;persist();defaults();render();activityTab('positions');notify('New practice account ready.');}));
 window.addEventListener('storage',event=>{
  if(cloud)return;
- if(event.key!==KEY&&event.key!==null)return;stop();$('order-update').hidden=true;$('settings').close();if($('edit-dialog').open)$('edit-dialog').close();if($('confirm-dialog').open)$('confirm-dialog').close();
+ if(event.key!==KEY&&event.key!==null)return;stop();$('order-update').hidden=true;$('settings').close();if($('wallet').open)$('wallet').close();if($('edit-dialog').open)$('edit-dialog').close();if($('confirm-dialog').open)$('confirm-dialog').close();
  try{state=event.newValue?validate(JSON.parse(event.newValue)):fresh();storageOK=true;defaults();render();$('save-status').textContent='Updated from another tab';notify('Account updated in another tab. Simulation is paused.');}
  catch{storageOK=false;storageWarning('Another tab wrote unreadable data. Your current session remains available; export a backup.');}
 });
+
+// Wallet dialog: rates are explicit simulation inputs, never trade execution prices.
+const currencies='AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL'.split(' ');
+const unitName=code=>{try{return new Intl.DisplayNames([document.documentElement.lang],{type:'currency'}).of(code);}catch{return code;}};
+let rateRequest=0;
+function currencyCode(){return $('ccy').value==='other'?$('other-code').value.trim().toUpperCase():$('ccy').value;}
+function walletAction(){
+ const code=currencyCode(),kind=$('cash-kind').value,amount=Number($('cash-amount').value);
+ const currency=checkCurrency(code,code==='USD'?1:Number($('unit-rate').value));
+ const next=structuredClone(state);
+ const usd=kind==='Display'?0:transfer(next,kind,amount,code,currency.rate);
+ return {kind,amount,currency,usd,balance:next.balance};
+}
+function cashPreview(){
+ $('verify-box').hidden=!(cloud&&invite?.joined&&!invite.eligible&&$('cash-kind').value==='Withdrawal');
+ $('amount-box').hidden=$('cash-kind').value==='Display';
+ try{
+  const {currency:c,usd,balance}=walletAction();
+  $('cash-preview').textContent=(usd?dollars(usd)+' USD · ':'')+'New balance '+formatMoney(balance,c)+' ('+dollars(balance)+' USD)';
+  $('cash-submit').disabled=false;
+ }catch(e){$('cash-preview').textContent=e.message;$('cash-submit').disabled=true;}
+}
+function chooseUnit(){
+ ++rateRequest;const code=currencyCode();
+ $('other-box').hidden=$('ccy').value!=='other';$('rate-box').hidden=code==='USD';
+ $('unit-rate').value=code===state.currency.code?state.currency.rate:'';
+ $('rate-source').textContent=code===state.currency.code?'Current practice rate.':'Get a reference rate or enter your own.';
+ cashPreview();
+}
+$('reference').onclick=async()=>{
+ const id=++rateRequest,code=currencyCode();
+ $('rate-source').textContent='Checking daily reference…';
+ try{
+  const r=await fetch('https://open.er-api.com/v6/latest/USD',{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6500)});
+  if(!r.ok)throw Error();
+  const data=await r.json(),value=data.rates?.[code],date=new Date(data.time_last_update_unix*1000);
+  if(data.result!=='success'||data.base_code!=='USD'||!Number.isFinite(value)||value<=0||!Number.isFinite(+date))throw Error();
+  if(id!==rateRequest)return;
+  $('unit-rate').value=value;$('rate-source').textContent='Reference · '+date.toUTCString();cashPreview();
+ }catch{if(id===rateRequest)$('rate-source').textContent='Rate unavailable. Enter a practice rate manually.';}
+};
+$('wallet-open').onclick=()=>{
+ stop();$('verify').checked=true;const c=state.currency;
+ const codes=[...new Set(['USD','GBP','NGN','EUR',c.code,...currencies])];
+ $('ccy').replaceChildren(...codes.map(v=>new Option(v+' · '+unitName(v),v)),new Option('Other · custom code','other'));
+ $('ccy').value=c.code;$('cash-kind').value='Deposit';$('cash-amount').value='';
+ $('available').textContent='Balance '+money(state.balance)+' · Available '+money(Math.max(0,Math.min(state.balance,metrics(state).freeMargin)));
+ $('cash-log').replaceChildren(...state.cash.slice().reverse().map(e=>{
+  const li=document.createElement('li');li.textContent=date(e.at)+' · '+e.kind+' · '+e.amount+' '+e.code+' · '+dollars(e.usd)+' USD at '+e.rate+' per USD';return li;
+ }));
+ if(!state.cash.length)$('cash-log').textContent='No wallet activity yet.';
+ chooseUnit();$('wallet').showModal();
+};
+$('ccy').onchange=chooseUnit;$('other-code').oninput=chooseUnit;
+$('unit-rate').oninput=()=>{++rateRequest;$('rate-source').textContent='Custom practice rate.';};
+$('cash-form').oninput=cashPreview;
+$('cash-form').onsubmit=e=>{
+ e.preventDefault();let request;try{request=walletAction();}catch{cashPreview();return;}
+ const {kind,amount,currency:c,usd,balance}=request,revision=state.revision,verify=!$('verify-box').hidden&&$('verify').checked;
+ if(cloud&&(inviteBusy||writing||failed)){$('cash-preview').textContent='Wait for your account to finish saving. If the save failed, reload your session.';return;}
+ $('wallet').close();
+ reviewDialog('Review virtual '+(usd?kind.toLowerCase():'currency'),grid([['Display',c.code],['Units per USD',c.rate],...(usd?[['Amount',amount+' '+c.code],['Settlement',dollars(usd)+' USD']]:[]),['Balance',formatMoney(balance,c)]])+'<p class="modal-note">Simulation only. No real money moves.</p>','Confirm simulation',()=>{
+  if(state.revision!==revision)return notify('Reopen your wallet to check your updated balance.',true);
+  if(verify)return checkWithdrawal(amount,c);
+  if(mutate(s=>{if(usd)transfer(s,kind,amount,c.code,c.rate);s.currency=c;}))notify('Practice wallet updated.');
+ });
+};
+async function checkWithdrawal(amount,c){
+ if(writing||inviteBusy||failed)return notify('Refresh your account before retrying.',true);
+ inviteBusy=true;$('save-status').textContent='Verifying withdrawal…';
+ try{
+  const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Practice':'1'},body:JSON.stringify({action:'withdraw',token:syncToken,amount,code:c.code,rate:c.rate}),signal:AbortSignal.timeout(14000)});
+  const data=await r.json();
+  if(!r.ok){$('save-status').textContent='Withdrawal not saved';notify(data.error||'Sign in again to continue.',true);return;}
+  state=validate(data.state);syncToken=data.token;invite=data.invite;render();$('save-status').textContent='Saved to account';
+  notify(invite.eligible?'Withdrawal saved. Both profiles can now claim $100 in Referrals.':'Withdrawal saved. It did not meet the £1,000 reference threshold.');
+ }catch{failed=true;stop();storageWarning('Reload your account to verify the withdrawal before continuing.');}
+ finally{inviteBusy=false;}
+}
+function showInvite(){
+ if(!cloud)return;
+ $('invite-guest').hidden=true;$('invite-member').hidden=false;
+ $('my-invite').value=location.origin+'/?ref='+invite.code;
+ $('credits').textContent=(invite.joined?(invite.eligible?'Your withdrawal qualified. ':'Waiting for a £1,000 practice withdrawal. '):'')+invite.total+' joined · '+invite.qualified+' qualified · '+invite.available+' available · '+invite.claimed+' claimed';
+ $('claim').hidden=invite.available<1;$('redeem').hidden=invite.joined;
+}
+async function invitation(action){
+ if(!cloud||inviteBusy)return;
+ const feedback=$('invite-result');
+ if(writing||failed){feedback.textContent=failed?'Reload the saved account first.':'Wait until the account finishes saving.';return;}
+ inviteBusy=true;feedback.textContent='Checking account…';
+ try{
+  const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Practice':'1'},body:JSON.stringify({action,token:syncToken,code:$('invite-code').value.trim().toUpperCase()}),signal:AbortSignal.timeout(12000)});
+  const data=await r.json();
+  if(!r.ok){feedback.textContent=data.error||'Sign in again to continue.';return;}
+  if(data.state){state=validate(data.state);syncToken=data.token;render();$('save-status').textContent='Saved to account';}
+  invite=data.invite;showInvite();
+  feedback.textContent=action==='claim'?'$100 in virtual funds added.':action==='join'?'Invitation accepted. A single verified £1,000 practice withdrawal is required.':'Up to date.';
+ }catch{feedback.textContent='Could not verify the result. Reload your account to check.';}
+ finally{inviteBusy=false;}
+}
+$('invite-open').onclick=()=>{stop();showInvite();$('invites').showModal();if(cloud)invitation('refresh');};
+$('copy-link').onclick=async()=>{try{await navigator.clipboard.writeText($('my-invite').value);$('invite-result').textContent='Link copied.';}catch{$('my-invite').select();$('invite-result').textContent='Copy the selected link.';}};
+$('refresh-invite').onclick=()=>invitation('refresh');
+$('claim').onclick=()=>invitation('claim');
+$('redeem').onsubmit=e=>{e.preventDefault();invitation('join');};
+if(cloud){
+ const code=new URLSearchParams(location.search).get('ref');
+ if(code&&/^[A-F0-9]{16}$/.test(code)&&!invite.joined){$('invite-code').value=code;showInvite();$('invites').showModal();}
+}
