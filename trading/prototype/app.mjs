@@ -181,8 +181,55 @@ function editPosition(p){
  editPreview();$('edit-dialog').showModal();
 }
 function preview(){
+ const quick=$('quick').checked&&$('kind').value==='market';
+ const label=quick?'Place demo '+side.toUpperCase()+' now':'Review practice order →';
+ if($('review').textContent!==label)$('review').textContent=label;
  try{guard(symbol);const p=orderPreview(state,inputs());$('planned-loss').textContent=money(p.risk)+' · '+(p.risk/metrics(state).equity*100).toFixed(2)+'%';$('after-fill').textContent=money(metrics(state).freeMargin-p.margin-p.spreadCost);$('required-margin').textContent=money(p.margin);$('spread-cost').textContent=money(p.spreadCost);$('reward-risk').textContent=p.reward===null?'No target':(p.reward/p.risk).toFixed(2)+' : 1';$('order-error').textContent='';$('review').disabled=false;}
  catch(e){for(const id of ['planned-loss','required-margin','spread-cost','reward-risk','after-fill'])$(id).textContent='—';$('order-error').textContent=e.message;$('review').disabled=true;}
+}
+const stars=new Set(),alerts=new Map();
+try{for(const key of JSON.parse(localStorage.getItem('bp.stars')||'[]'))if(Object.hasOwn(MARKETS,key))stars.add(key);}catch{}
+$('quick').onchange=preview;
+$('star').onclick=()=>{
+ if(stars.has(symbol))stars.delete(symbol);else stars.add(symbol);
+ try{localStorage.setItem('bp.stars',JSON.stringify([...stars]));}catch{notify('Favourites will last until you close this page.');}
+ filterMarkets();render();
+};
+function alertList(){
+ const box=$('alert-list');box.replaceChildren();
+ for(const [id,a] of alerts){
+  const item=document.createElement('p'),remove=document.createElement('button');
+  item.textContent=id+' '+(a.up?'≥ ':'≤ ')+price(a.value,id)+' ';
+  remove.textContent='Remove';remove.className='outline compact';
+  remove.onclick=()=>{alerts.delete(id);alertList();};item.append(remove);box.append(item);
+ }
+ $('alerts').textContent=alerts.size?'Alerts · '+alerts.size:'Alerts';
+}
+$('alerts').onclick=()=>{
+ $('alert-label').textContent=symbol+' · Alert above or below current mid';
+ $('threshold').value=allowed(symbol)?price(quote(state,symbol).mid):'';
+ $('alert-error').textContent='';alertList();$('alert-modal').showModal();
+};
+$('alert-form').onsubmit=e=>{
+ e.preventDefault();const value=Number($('threshold').value),mid=quote(state,symbol).mid;
+ if(!allowed(symbol)||!(value>0)||value===mid||+price(value)!==value){
+  $('alert-error').textContent='Choose a different valid price during an open session.';return;
+ }
+ alerts.set(symbol,{value,up:value>mid});alertList();$('alert-modal').close();
+ notify('Alert set for '+symbol+' at '+price(value)+'.');
+};
+function checkAlerts(){
+ const hits=[];
+ for(const [id,a] of alerts){
+  if(!allowed(id))continue;
+  const mid=quote(state,id).mid;
+  if(a.up?mid>=a.value:mid<=a.value){hits.push(id+' reached '+price(mid,id));alerts.delete(id);}
+ }
+ if(hits.length){
+  alertList();const message=hits.join(' · ');
+  $('alert-strip').hidden=false;$('alert-strip').textContent='Price alert · '+message+' · '+new Date().toISOString().slice(11,19)+' UTC';
+  notify(message);
+ }
 }
 function setupMarkets(){for(const [s,c] of Object.entries(MARKETS)){const b=document.createElement('button');b.type='button';b.className='market-row';b.dataset.symbol=s;b.innerHTML=`<span><strong>${s}</strong><small data-ratio></small></span><span><strong data-price></strong><small data-ask></small></span>`;b.addEventListener('click',()=>{symbol=s;defaults();render();});$('watchlist').append(b);}}
 const plot=studio($('price-studio'));
@@ -233,6 +280,9 @@ function paintSessions(){
  $('close-all').disabled=!state.positions.length||state.positions.some(p=>!allowed(p.symbol));
 }
 function render(){
+ $('star').textContent=stars.has(symbol)?'★':'☆';
+ $('star').setAttribute('aria-pressed',String(stars.has(symbol)));
+ checkAlerts();
  const m=metrics(state),q=quote(state,symbol);
  for(const el of document.querySelectorAll('[data-unit]'))el.textContent=state.currency.code;
  $('unit-note').hidden=state.currency.code==='USD';
@@ -257,10 +307,7 @@ function reviewOrder(event){
  try{
   const input=inputs(),p=orderPreview(state,input),queued=input.kind!=='market';
   guard(symbol);const notes=queued?'Estimates use your trigger. When the price reaches it, the simulator checks margin, stops and risk again. The order can fill at a different price or be rejected.':lesson?'Virtual funds and a generated quote.':'Indicative market price, simulated fill. The price can move before confirmation.';
-  reviewDialog(queued?'Review pending order':'Review practice order',
-   grid([['Market / direction',p.symbol+' · '+p.side.toUpperCase()],['Type',input.kind.toUpperCase()],['Volume',p.lots.toFixed(2)+' lots'],[queued?'Trigger':'Entry quote',price(p.entry)],['Virtual margin',money(p.margin)],['Spread cost',money(p.spreadCost)],['Stop loss',price(p.sl)],['Take profit',p.tp===null?'None':price(p.tp)],['Planned stop loss',money(p.risk)]])+
-   '<p class="modal-note">'+notes+' No real trade will be sent.</p>',
-   queued?'Queue practice order':'Place practice order',()=>{
+  const submit=()=>{
     let fill;
     if(mutate(s=>{guard(input.symbol);fill=place(s,input);})){
      $('order-update').hidden=false;
@@ -268,7 +315,12 @@ function reviewOrder(event){
      activityTab(queued?'pending':'positions');
      notify(queued?'Pending practice order saved.':'Practice position opened.');
     }
-   });
+  };
+  if(!queued&&$("quick").checked)return submit();
+  reviewDialog(queued?'Review pending order':'Review practice order',
+   grid([['Market / direction',p.symbol+' · '+p.side.toUpperCase()],['Type',input.kind.toUpperCase()],['Volume',p.lots.toFixed(2)+' lots'],[queued?'Trigger':'Entry quote',price(p.entry)],['Virtual margin',money(p.margin)],['Spread cost',money(p.spreadCost)],['Stop loss',price(p.sl)],['Take profit',p.tp===null?'None':price(p.tp)],['Planned stop loss',money(p.risk)]])+
+   '<p class="modal-note">'+notes+' No real trade will be sent.</p>',
+   queued?'Queue practice order':'Place practice order',submit);
  }catch(e){notify(e.message,true);}
 }
 function step(){
@@ -289,6 +341,12 @@ function activityTab(name,focus=false){for(const tab of tabs){const active=tab==
 setupMarkets();defaults();render();$('save-status').textContent=cloud?'Signed in · sync on':storageOK?'Guest · this device':'Temporary session · export backup';
 function filterMarkets(){
  const group=$('group').value;
+ $('no-stars').hidden=group!=='Favourites'||stars.size>0;
+ if(group==='Favourites'){
+  for(const row of document.querySelectorAll('.market-row'))row.hidden=!stars.has(row.dataset.symbol);
+  if(stars.size&&!stars.has(symbol)){symbol=[...stars][0];defaults();render();}
+  return;
+ }
  for(const row of document.querySelectorAll('.market-row'))row.hidden=group!=='All markets'&&MARKETS[row.dataset.symbol].group!==group;
  if(group!=='All markets'&&MARKETS[symbol].group!==group){
   symbol=Object.keys(MARKETS).find(s=>MARKETS[s].group===group);

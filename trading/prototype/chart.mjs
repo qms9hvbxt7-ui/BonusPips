@@ -103,7 +103,8 @@ export function studio(host,{expand=true}={}){
  <div data-cx="studies" class="cxstudy" hidden>
  <label>Period <select data-cx="period">${[5,9,14,20,26,50,100,200].map(n=>'<option>'+n+'</option>').join('')}</select></label>
  <label><input type="checkbox" value="ema"> EMA</label><label><input type="checkbox" value="sma"> SMA</label><label><input type="checkbox" value="bands"> Bollinger ±2σ</label>
- <label>Lower panel <select data-cx="osc"><option value="">None</option><option value="rsi">RSI 14</option><option value="macd">MACD 12,26,9</option><option value="atr">ATR 14</option></select></label></div>
+ <label>Lower panel <select data-cx="osc"><option value="">None</option><option value="rsi">RSI 14</option><option value="macd">MACD 12,26,9</option><option value="atr">ATR 14</option></select></label>
+ ${expand?'<button data-cx="save-preset">Save layout</button><button data-cx="load-preset">Load layout</button><span role="status" data-cx="preset-result"></span>':''}</div>
  <div class="cxbar"><select data-cx="tool" aria-label="Drawing tool">${options(toolNames)}</select>
  <button data-cx="undo" disabled>Undo</button><button data-cx="out" aria-label="Zoom out">−</button><button data-cx="in" aria-label="Zoom in">+</button><button data-cx="reset">Latest</button></div>
  <div data-cx="details" class="cxdetails"></div>
@@ -136,7 +137,7 @@ export function studio(host,{expand=true}={}){
   draw();
  }
  function guide(){
-  el('hint').textContent=tool()==='pan'?'Drag to pan · Tap to inspect · + / − to zoom':(['horizontal','vertical'].includes(tool())?'Tap a level.':anchor?'Tap the end point.':'Tap a starting point, then an end point.')+' Drawings stay on this symbol and timeframe until reload.';
+  el('hint').textContent=tool()==='pan'?'Drag to pan · Tap to inspect · + / − to zoom':(['horizontal','vertical'].includes(tool())?'Tap a level.':anchor?'Tap the end point.':'Tap a starting point, then an end point.')+' Use Indicators to save the current layout locally.';
   el('undo').disabled=!shapes.length&&!anchor;
  }
  function draw(){
@@ -296,6 +297,29 @@ export function studio(host,{expand=true}={}){
  el('in').onclick=()=>zoom(.76);el('out').onclick=()=>zoom(1.35);
  el('reset').onclick=()=>{offset=count=0;anchor=cursor=null;el('tool').value='pan';draw();};
  if(expand){
+  const storageKey=()=>'bp.chart.'+(config.market?'market.':'lesson.')+config.symbol;
+  const selects=['frame','style','period','osc'];
+  el('save-preset').onclick=()=>{
+   try{
+    const values=selects.map(k=>el(k).value);
+    const studies=[...host.querySelectorAll('input:checked')].map(i=>i.value);
+    localStorage.setItem(storageKey(),JSON.stringify({values,studies,shapes}));
+    el('preset-result').textContent='Saved '+config.symbol+' '+frame()+' layout and drawings in this browser.';
+   }catch{el('preset-result').textContent='Browser storage unavailable.';}
+  };
+  el('load-preset').onclick=()=>{
+   try{
+    const data=JSON.parse(localStorage.getItem(storageKey()));
+    if(!data){el('preset-result').textContent='No saved layout for '+config.symbol+'.';return;}
+    if(!selects.every((k,i)=>[...el(k).options].some(o=>o.value===data.values[i]))||
+      !Array.isArray(data.studies)||!Array.isArray(data.shapes)||data.shapes.length>200||
+      !data.shapes.every(s=>[s.a,s.b].every(point=>Number.isFinite(point?.v)&&Number.isFinite(point?.time))))throw Error();
+    selects.forEach((k,i)=>el(k).value=data.values[i]);
+    for(const item of host.querySelectorAll('input[type=checkbox]'))item.checked=data.studies.includes(item.value);
+    store.set(config.symbol+'-'+frame(),data.shapes);key='';count=0;refresh();
+    el('preset-result').textContent='Restored '+config.symbol+' '+frame()+'.';
+   }catch{el('preset-result').textContent='Could not restore this layout.';}
+  };
   const section=host.closest('#charts'),dialog=document.createElement('dialog'),slot=document.createComment('inline chart');
   dialog.className='cx-full theatre';dialog.setAttribute('aria-label','Full screen chart');document.body.append(dialog);
   let native=false;
