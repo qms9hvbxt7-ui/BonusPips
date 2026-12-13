@@ -106,3 +106,35 @@ test('legacy three-market sessions retain positions and get the additional marke
  assert.equal(restored.starting,10000);assert.equal(restored.positions[0].entryLeverage,30);
  assert.equal(ratioFor(restored,'XAUUSD'),20);assert.equal(Object.keys(restored.prices).length,16);
 });
+
+import {transfer} from '../trading/prototype/engine.mjs';
+import {isNews,tradingHelp,bulletin} from '../assistant/markets.mjs';
+test('cash is separate from returns, mixed currencies round-trip, rates validated',()=>{
+ const s=fresh();transfer(s,'Deposit',800,'GBP',.8);
+ near(s.balance,11000);const t=open(s,buy);close(s,t.id);
+ transfer(s,'Withdrawal',1500000,'NGN',1500);
+ near(validate(s).balance,9998.8);near(performanceStats(s).average,-1.2);
+ near(performanceStats(s).drawdown,1.2/11000*100);
+ assert.throws(()=>transfer(s,'Withdrawal',9999,'USD',1));
+ assert.throws(()=>transfer(s,'Deposit',1,'USD',2));
+ assert.throws(()=>transfer(s,'Deposit',2,'EUR',0));
+ const old=fresh();delete old.currency;delete old.cash;old.version=3;
+ assert.equal(validate(old).currency.code,'USD');
+ s.cash[0].rate=.5;assert.throws(()=>validate(s));
+});
+test('open positions reserve margin against virtual withdrawals',()=>{
+ const s=fresh();open(s,buy);assert.throws(()=>transfer(s,'Withdrawal',9900,'USD',1));assert.equal(s.balance,10000);
+});
+test('trading chat calculates margin, checks referral condition and handles absent feeds',async()=>{
+ assert.match(tradingHelp('Margin on $10000 at 1:2000'),/\$5\.00/);
+ assert.match(tradingHelp('Risk 2% of $5000'),/\$100\.00/);
+ assert.match(tradingHelp('Referral rules'),/£1,000/);assert.ok(isNews('Latest gold news'));
+ const saved=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>{throw Error('offline');};
+  assert.match((await bulletin('news')).text,/couldn’t refresh/);
+  const date=new Date().toISOString();
+  globalThis.fetch=async()=>Response.json({checked:date,items:[{source:'Fed',title:'Test',date,url:'https://www.federalreserve.gov/test'},{source:'Fed',title:'Fake',date,url:'https://invalid.example'}]});
+  assert.equal((await bulletin('news')).links.length,1);
+ }finally{globalThis.fetch=saved;}
+});
