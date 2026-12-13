@@ -40,7 +40,7 @@ function perLot(symbol,entry,exit){
 }
 const config=s=>{if(typeof s!=='string'||!Object.hasOwn(MARKETS,s))throw Error('Choose a supported market.');return MARKETS[s];};
 export const LIMIT=2000;
-export function fresh(amount=10000,ratio=null){const opts=settings(amount,ratio);return {version:3,...opts,orders:[],revision:0,balance:opts.starting,sequence:0,tick:0,seed:18457,prices:Object.fromEntries(Object.entries(MARKETS).map(([s,c])=>[s,Array.from({length:60},(_,i)=>+(c.base+(Math.sin(i*.19)-Math.sin(59*.19))*c.step*3+(Math.cos(i*.51)-Math.cos(59*.51))*c.step).toFixed(c.digits))])),positions:[],history:[]};}
+export function fresh(amount=10000,ratio=null){const opts=settings(amount,ratio);return {version:4,cash:[],currency:defaultCurrency(),...opts,orders:[],revision:0,balance:opts.starting,sequence:0,tick:0,seed:18457,prices:Object.fromEntries(Object.entries(MARKETS).map(([s,c])=>[s,Array.from({length:60},(_,i)=>+(c.base+(Math.sin(i*.19)-Math.sin(59*.19))*c.step*3+(Math.cos(i*.51)-Math.cos(59*.51))*c.step).toFixed(c.digits))])),positions:[],history:[]};}
 export function quote(s,symbol){const c=config(symbol),mid=s.prices[symbol].at(-1);return {mid,bid:+(mid-c.spread/2).toFixed(c.digits),ask:+(mid+c.spread/2).toFixed(c.digits)};}
 export function pnl(p,exit){return perLot(p.symbol,p.entry,exit)*(p.side==='buy'?1:-1)*p.lots;}
 export function exitPrice(s,p){const q=quote(s,p.symbol);return p.side==='buy'?q.bid:q.ask;}
@@ -118,14 +118,52 @@ export function candles(s,symbol,width){
  }
  return bars;
 }
-export function performanceStats(s){
- let balance=s.starting,peak=balance,drawdown=0,wins=0;
- for(const trade of [...s.history].reverse()){
-  balance+=trade.profit;peak=Math.max(peak,balance);
-  drawdown=Math.max(drawdown,(peak-balance)/peak*100);
-  if(trade.profit>0)wins++;
+
+// USD settlement. An entry records the chosen number of currency units per USD.
+// Cash flows are interleaved with closes so a withdrawal cannot become a trading loss.
+export const defaultCurrency=()=>({code:'USD',rate:1});
+export function checkCurrency(code,rate){
+ if(typeof code!=='string'||!/^[A-Z]{3}$/.test(code)||!finite(rate,1e-9,1e9)||(code==='USD'&&rate!==1))
+  throw Error('Choose a three-letter currency code and a positive rate per USD.');
+ return {code,rate};
+}
+function cashValue(kind,amount,code,rate){
+ checkCurrency(code,rate);
+ if(!['Deposit','Withdrawal','Referral'].includes(kind)||!finite(amount,1e-8,Number.MAX_SAFE_INTEGER)||
+   (kind==='Referral'&&(code!=='USD'||amount%100!==0)))throw Error('Enter a positive virtual amount.');
+ const dollars=Math.round(amount/rate*100)/100;
+ if(!finite(dollars,.01,2**46))throw Error('Use a value worth at least one US cent and within the balance range.');
+ return kind==='Withdrawal'?-dollars:dollars;
+}
+export function transfer(s,kind,amount,code,rate,at=new Date().toISOString()){
+ if(s.cash.length>=500)throw Error('Save a backup and start a fresh session after 500 transfers.');
+ const usd=cashValue(kind,amount,code,rate);
+ if(usd<0&&-usd>Math.min(s.balance,metrics(s).freeMargin)+1e-8)
+  throw Error('The withdrawal exceeds your practice balance or free margin.');
+ if(s.balance+usd>2**46)throw Error('This would exceed the precise currency range.');
+ s.balance+=usd;
+ s.cash.push({kind,amount,code,rate,usd,at,after:s.history.length});
+ return usd;
+}
+function ledger(s){
+ const trades=[...s.history].reverse();
+ let balance=s.starting,peak=balance,drawdown=0,wins=0,realised=0,i=0;
+ for(let n=0;n<=trades.length;n++){
+  while(s.cash[i]?.after===n){
+   const delta=s.cash[i++].usd;
+   if(delta<0&&balance+delta< -1e-8)throw Error('Invalid practice withdrawal.');
+   balance+=delta;peak=Math.max(balance,peak+delta);
+  }
+  if(n===trades.length)break;
+  const profit=trades[n].profit;realised+=profit;balance+=profit;peak=Math.max(peak,balance);
+  if(peak>0)drawdown=Math.max(drawdown,(peak-balance)/peak*100);
+  if(profit>0)wins++;
  }
- return {drawdown,wins,average:s.history.length?(balance-s.starting)/s.history.length:null};
+ return {balance,drawdown,wins,realised};
+}
+export function performanceStats(s){
+ const {drawdown,wins,realised}=ledger(s);
+ return {drawdown,wins,average:s.history.length?realised/s.history.length:null};
 }
 export function preview(s,input){
  const {symbol,side}=input,c=config(symbol),lots=Number(input.lots),sl=Number(input.sl),tp=input.tp===''||input.tp==null?null:Number(input.tp);
@@ -187,12 +225,12 @@ const integer=(x,min=0)=>Number.isSafeInteger(x)&&x>=min;
 const date=x=>typeof x==='string'&&x.length<=40&&Number.isFinite(Date.parse(x));
 export function validate(s){
  const fail=()=>{throw Error('Invalid BonusPips practice backup. Your existing session has been kept.');};
- if(!s||![1,2,3].includes(s.version)||!integer(s.revision)||!integer(s.sequence)||!integer(s.tick)||!integer(s.seed)||s.seed>4294967295||!finite(s.balance,-1e15,1e15)||!s.prices||!Array.isArray(s.positions)||!Array.isArray(s.history)||s.positions.length>20||s.positions.length+s.history.length>LIMIT)fail();
+ if(!s||![1,2,3,4].includes(s.version)||!integer(s.revision)||!integer(s.sequence)||!integer(s.tick)||!integer(s.seed)||s.seed>4294967295||!finite(s.balance,-1e15,1e15)||!s.prices||!Array.isArray(s.positions)||!Array.isArray(s.history)||s.positions.length>20||s.positions.length+s.history.length>LIMIT)fail();
  const legacy=s.version<3;
  const opts=legacy?settings(10000,null):settings(s.starting,s.leverage);
  if(!legacy&&(s.starting!==opts.starting||s.leverage!==opts.leverage))fail();
  const initial=legacy?fresh().prices:null;
- const out={version:3,...opts,orders:[],revision:s.revision,balance:s.balance,sequence:s.sequence,tick:s.tick,seed:s.seed,prices:{},positions:[],history:[]},ids=new Set();
+ const out={version:4,cash:[],currency:defaultCurrency(),...opts,orders:[],revision:s.revision,balance:s.balance,sequence:s.sequence,tick:s.tick,seed:s.seed,prices:{},positions:[],history:[]},ids=new Set();
  for(const [symbol,c] of Object.entries(MARKETS)){const p=legacy&&!['EURUSD','GBPUSD','XAUUSD'].includes(symbol)?initial[symbol]:s.prices[symbol];if(!Array.isArray(p)||p.length<2||p.length>180||p.some(x=>!finite(x,c.base*.1,c.base*5)))fail();out.prices[symbol]=p.slice();}
  for(const list of ['positions','history'])for(const p of s[list]){
   if(!p||typeof p.symbol!=='string'||!Object.hasOwn(MARKETS,p.symbol))fail();const c=MARKETS[p.symbol];
@@ -222,5 +260,17 @@ export function validate(s){
   const {id,createdTick,symbol,side,kind,trigger,lots,sl,tp}=o;
   out.orders.push({id,createdTick,symbol,side,kind,trigger,lots,sl,tp});
  }
- if(Math.abs(out.balance-([...out.history].reverse().reduce((a,p)=>a+p.profit,out.starting)))>.001)fail();return out;
+ if(s.version===4){
+  if(!Array.isArray(s.cash)||s.cash.length>500||!s.currency)fail();
+  out.currency=checkCurrency(s.currency.code,s.currency.rate);
+  let last=0;
+  for(const entry of s.cash){
+   if(!entry)fail();
+   const {kind,amount,code,rate,usd,at,after}=entry;
+   if(!integer(after,last)||after>out.history.length||typeof at!=='string'||at.length!==24||!Number.isFinite(Date.parse(at))||
+    new Date(at).toISOString()!==at||cashValue(kind,amount,code,rate)!==usd)fail();
+   last=after;out.cash.push({kind,amount,code,rate,usd,at,after});
+  }
+ }
+ if(Math.abs(out.balance-ledger(out).balance)>.001)fail();return out;
 }
