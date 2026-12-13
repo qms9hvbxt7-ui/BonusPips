@@ -196,3 +196,16 @@ test('indicative candles group real samples without synthetic backfill',()=>{
  assert.equal(bars.length,2);near(bars[0].high,1.1);near(bars[1].close,1.2);
  assert.equal(observedBars([],[],'1D').length,0);
 });
+
+test('Public BonusPips service offers sign-in and registration on the website origin',async()=>{
+ const origin='https://bonuspips.co.uk';
+ for(const op of ['login','register']){
+  const res=await fetch('https://bonuspips-practice.dhamex1.chatgpt.site/api/member',{method:'POST',headers:{'Content-Type':'text/plain',Origin:origin},body:JSON.stringify({op}),signal:AbortSignal.timeout(15000),redirect:'manual'});
+  console.log('PUBLIC ACCOUNT CHECK',op,res.status,res.headers.get('access-control-allow-origin'));
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get('access-control-allow-origin'),origin);
+  const {options}=await res.json();
+  assert.equal(options.rpId||options.rp?.id,'bonuspips.co.uk');
+  assert.ok(options.challenge);
+ }
+});
